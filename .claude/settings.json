@@ -1,0 +1,43 @@
+{
+  "model": "opus",
+  "askBeforeRunningTool": false,
+  "permissions": {
+    "allow": [
+      "Read(./*)",
+      "Read(./**)",
+      "Search(./*)",
+      "Grep",
+      "Glob",
+      "Bash(grep:*)",
+      "Bash(rg:*)",
+      "Bash(cd:*)",
+      "Bash(echo:*)",
+      "Bash(ls:*)",
+      "Bash(find:*)",
+      "Bash(wc:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(uv sync)",
+      "Bash(uv run pre-commit:*)",
+      "Bash(uv run pytest:*)",
+      "Bash(uv run mypy:*)",
+      "Bash(uv run pylint:*)",
+      "Bash(uv run python .claude/skills/:*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh .claude/scripts/run_format.sh",
+            "statusMessage": "Formatting (pre-commit: whitespace, pycln, isort, black)...",
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}
