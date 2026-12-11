@@ -17,6 +17,9 @@ uv sync
 uv run python -m liquid_networks --help
 ```
 
+Every option, dataset layout and logged metric: [docs/USAGE.md](docs/USAGE.md).
+Code structure and flows: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Datasets
 
 Three datasets can be loaded :

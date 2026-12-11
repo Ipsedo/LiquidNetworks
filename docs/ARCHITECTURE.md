@@ -1,0 +1,169 @@
+# Architecture
+
+Package `liquid_networks` (`src/liquid_networks/`): a PyTorch implementation of Liquid
+Time-Constant networks, task heads per dataset, a CLI with `train` and `predict` modes, MLflow
+tracking. Formulation and its deviations from the paper: [`ltc_formulation.md`](ltc_formulation.md).
+Commands: [`USAGE.md`](USAGE.md).
+
+## Module graph
+
+Dependencies point downwards only.
+
+```mermaid
+flowchart TD
+    main["__main__ (CLI)"] --> train
+    main --> predict
+    train --> predict
+    train --> saver
+    train --> metrics
+    train --> options
+    predict --> options
+    options --> data
+    options --> networks
+    data --> networks
+    networks --> factory
+    data --> factory
+```
+
+| module | content |
+|---|---|
+| `factory` | `BaseFactory`: reads a `dict[str, str]` configuration (`-mp` / `-dp` options) |
+| `metrics` | `Metric`: sliding-window mean of a scalar |
+| `saver` | `ModelSaver`: writes `ltc_N.pt` / `ltc_N_optim.pt` every `save_every` steps |
+| `networks/liquid_cell` | `CellModel` ($f$), `LiquidCell` (fused solver, $\tau$, $A$) |
+| `networks/abstract_recurent` | `AbstractLiquidRecurrent[T]`, `AbstractLiquidRecurrentFactory[T]` |
+| `networks/recurrents` | task heads: `simple`, `variants`, `brain_activity`, `bfrb` |
+| `networks/losses` | losses per task, reduction `sum` or `batchmean` |
+| `networks/__init__` | `TaskType`, `ActivationFunction`, registries `get_model_constructor`, `get_loss_function`, `get_activation_fn` |
+| `data/abstract_dataset` | `AbstractDataset[T]`, `AbstractDatasetFactory[T]` |
+| `data/datasets` | `household_power`, `motion_sense`, `brain_activity`, `bfrb` |
+| `data/prediction_register` | `AbstractPredictionRegister`, `NoPredictionRegister` |
+| `data/__init__` | `DatasetNames`, registry `get_dataset_constructor` |
+| `options` | `ModelOptions`, `TrainOptions`, `EvalOptions` (pydantic): build model, loss, datasets, device |
+| `train`, `predict` | training loop and evaluation loop |
+
+## Networks
+
+```mermaid
+classDiagram
+    class CellModel {
+        forward(x_t, input_t) f
+    }
+    class LiquidCell {
+        A
+        raw_tau
+        forward(x_t, input_t) x_next
+    }
+    class AbstractLiquidRecurrent~T~ {
+        <<abstract>>
+        forward(i: T) Tensor
+        #_process_input(i: T) Tensor
+        #_output_processing(out) Tensor
+        #_sequence_processing(outputs) Tensor
+    }
+    class LiquidRecurrent
+    class LastLiquidRecurrent
+    class SoftmaxLiquidRecurrent
+    class SigmoidLiquidRecurrent
+    class SoftplusLiquidRecurrent
+    class BrainActivityLiquidRecurrent
+    class BfrbLiquidRecurrent
+    class BfrbFeaturesOnlyLiquidRecurrent
+    LiquidCell *-- CellModel
+    AbstractLiquidRecurrent *-- LiquidCell
+    AbstractLiquidRecurrent <|-- LiquidRecurrent
+    LiquidRecurrent <|-- LastLiquidRecurrent
+    LiquidRecurrent <|-- SoftmaxLiquidRecurrent
+    LiquidRecurrent <|-- SigmoidLiquidRecurrent
+    LiquidRecurrent <|-- SoftplusLiquidRecurrent
+    LiquidRecurrent <|-- BrainActivityLiquidRecurrent
+    AbstractLiquidRecurrent <|-- BfrbLiquidRecurrent
+    AbstractLiquidRecurrent <|-- BfrbFeaturesOnlyLiquidRecurrent
+```
+
+`AbstractLiquidRecurrent.forward` encodes the input (`_process_input` → `(batch, time,
+features)`), draws $x(0)$, applies the cell once per time step, maps each state through
+`_output_processing`, then reduces the list of outputs with `_sequence_processing` (stack over
+time, last step, or attention pooling).
+
+Each concrete recurrent has a factory (`*LiquidRecurrentFactory`) that reads its `-mp` keys and
+builds it from `neuron_number`, `unfolding_steps`, the activation and `delta_t`.
+
+| `TaskType` | recurrent | loss | output |
+|---|---|---|---|
+| `regression` | `LiquidRecurrent` | `mse_loss_time_series` | `(B, T, out)` |
+| `positive_regression` | `SoftplusLiquidRecurrent` | `mse_loss_time_series` | `(B, T, out)` |
+| `classification` | `LiquidRecurrent` | `cross_entropy_time_series` | `(B, T, classes)` logits |
+| `multi_labels` | `SigmoidLiquidRecurrent` | `mse_loss_time_series` | `(B, T, labels)` |
+| `last_classification` | `LastLiquidRecurrent` | `cross_entropy` | `(B, classes)` logits |
+| `brain_activity` | `BrainActivityLiquidRecurrent` | `cross_entropy` | `(B, 6)` logits |
+| `bfrb` | `BfrbLiquidRecurrent` | `cross_entropy` | `(B, 18)` logits |
+| `bfrb_features` | `BfrbFeaturesOnlyLiquidRecurrent` | `cross_entropy` | `(B, 18)` logits |
+
+## Data
+
+```mermaid
+classDiagram
+    class BaseFactory {
+        #_get_config(key, convert_fn, default)
+    }
+    class AbstractDatasetFactory~T~ {
+        <<abstract>>
+        get_dataset(data_path) AbstractDataset~T~
+    }
+    class AbstractDataset~T~ {
+        <<abstract>>
+        task_type TaskType
+        collate_fn
+        to_device(data, device) T
+        get_prediction_register() AbstractPredictionRegister
+    }
+    class AbstractPredictionRegister {
+        <<abstract>>
+        register_batch(start_idx, prediction)
+        to_file(output_folder)
+    }
+    BaseFactory <|-- AbstractDatasetFactory
+    AbstractDatasetFactory ..> AbstractDataset : builds
+    AbstractDataset ..> AbstractPredictionRegister : builds
+```
+
+| `DatasetNames` | dataset | `TaskType` | prediction export |
+|---|---|---|---|
+| `household_power` | `HouseholdPowerDataset` | `positive_regression` | none |
+| `motion_sense` | `MotionSenseDataset` | `last_classification` | none |
+| `brain_activity` | `HarmfulBrainActivityDataset` | `brain_activity` | none |
+| `bfrb` | `BfrbDataset` | `bfrb` | none |
+| `bfrb_features` | `BfrbFeaturesOnlyDataset` | `bfrb_features` | `sample_submission.csv` |
+
+The dataset's `task_type` must equal `--task-type` (asserted at start).
+
+## Flows
+
+```mermaid
+sequenceDiagram
+    participant CLI as __main__
+    participant T as train_main
+    participant M as AbstractLiquidRecurrent
+    participant S as ModelSaver
+    participant P as model_predict_on_dataset
+    participant F as MLflow
+    CLI->>T: ModelOptions, TrainOptions
+    T->>F: start_run(run_name), log_params
+    loop epoch
+        loop batch (shuffle, drop_last)
+            T->>M: forward(features)
+            T->>T: loss (batchmean), backward, clip_grad_norm 1.0, Adam step
+            T->>F: loss, loss_smoothed, grad_norm (step)
+            T->>S: tick_save()
+            alt step % eval_every == 0 and valid set
+                T->>P: valid set (no_grad, eval mode)
+                T->>F: valid_loss (step)
+            end
+        end
+    end
+```
+
+`predict` loads `--model-path` into the model built from the same model options, runs
+`model_predict_on_dataset` over the dataset, writes the prediction export of the dataset's
+register into `output_folder`, and logs `eval_loss` to MLflow under its own `run_name`.

@@ -1,0 +1,22 @@
+# Decisions register
+
+Audience: Claude. Normative. Loaded by `ml-hypothesis` (step 2) and before any proposal of a
+remedy, lever or design. Each entry is a decision of the project owner. **Refused** ⟹ never
+re-proposed unless new evidence is stated first and the owner re-opens it. **Lifted** ⟹ the earlier
+refusal no longer binds, within the stated scope. Add an entry the moment a lever is refused or
+lifted. Public file: no names, no quotes from conversations — state the reason and scope only.
+Entries before 2026-12-11 are reconstructed from commit subjects; their scope is what the commit
+did, nothing more.
+
+| date | lever / design | status | words / scope |
+|---|---|---|---|
+| 2025-08-23 | factories for models and datasets, configured by `key=value` parameters | validated | `-mp` / `-dp` CLI options |
+| 2025-08-24 | random initialisation of the cell weights + global seed | validated | $\mathcal{N}(0, 0.1^2)$, `--seed` |
+| 2025-08-24 | $\tau$ through a softplus | validated | positivity by reparametrisation |
+| 2025-08-25 | $\Delta t$ as a hyperparameter | validated | `--delta-t` |
+| 2025-08-28 | cosine-annealing learning-rate scheduler | refuted | no effect observed; removed |
+| 2025-08-31 | $A$ initialised to ones | validated | |
+| 2025-09-10 | $\tau = \operatorname{softplus}(\rho) + \varepsilon$ | validated | $\varepsilon = 10^{-3}$ |
+| 2026-10-17 | project managed by `uv`, `src/` layout | validated | Python 3.14 |
+| 2026-12-11 | judge of a run: task metrics on held-out data via `predict` | validated | training-loop metrics, `valid_loss` included, are indicators |
+| 2026-12-11 | runs tracked on an MLflow server (`MLFLOW_TRACKING_URI`) | validated | analysis tooling reads the server, no local `mlruns/` |
