@@ -72,18 +72,41 @@ def test_bfrb_features_collate_pads_delta_t_with_zero(tmp_path: Path, lengths: l
         assert th.equal(row[nb_pad:], th.ones(max_len - nb_pad))
 
 
-@pytest.mark.parametrize("gap_minutes", [2, 5])
-def test_household_power_delta_t_from_timestamps(tmp_path: Path, gap_minutes: int) -> None:
+def _write_household_csv(path: Path, minutes: list[int], missing_rows: list[int]) -> None:
     header = (
         "Date;Time;Global_active_power;Global_reactive_power;Voltage;Global_intensity;"
         "Sub_metering_1;Sub_metering_2;Sub_metering_3"
     )
-    minutes = [0, 1, 1 + gap_minutes, 2 + gap_minutes, 3 + gap_minutes]
-    rows = [f"16/12/2006;17:{m:02d}:00;1.0;0.1;234.0;4.0;0.0;1.0;17.0" for m in minutes]
-    rows.insert(2, "16/12/2006;17:59:00;?;?;?;?;?;?;?")
-    csv_path = tmp_path / "power.txt"
-    csv_path.write_text("\n".join([header, *rows]), encoding="utf-8")
+    rows = [
+        f"16/12/2006;{m // 60:02d}:{m % 60:02d}:00;"
+        + ";".join(["?" if r in missing_rows else "1.0"] * 7)
+        for r, m in enumerate(minutes)
+    ]
+    path.write_text("\n".join([header, *rows]), encoding="utf-8")
 
-    sample = HouseholdPowerDataset(str(csv_path), 3)[0]
 
-    assert th.equal(sample.delta_t, th.tensor([1.0, 1.0, float(gap_minutes)]))
+@pytest.mark.parametrize("gap_minutes", [2, 5])
+def test_household_power_delta_t_from_timestamps(tmp_path: Path, gap_minutes: int) -> None:
+    minutes = [0, 1, 2, 2 + gap_minutes, 3 + gap_minutes]
+    _write_household_csv(tmp_path / "power.txt", minutes, [])
+
+    sample = HouseholdPowerDataset(str(tmp_path / "power.txt"), 4)[0]
+
+    assert th.equal(sample.delta_t, th.tensor([1.0, 1.0, 1.0, float(gap_minutes)]))
+
+
+@pytest.mark.parametrize("nb_rows", [9, 10, 13])
+@pytest.mark.parametrize("missing_rows", [[], [0], [2, 7]])
+@pytest.mark.parametrize("sequence_length", [3, 4])
+def test_household_power_items_have_full_length(
+    tmp_path: Path, nb_rows: int, missing_rows: list[int], sequence_length: int
+) -> None:
+    _write_household_csv(tmp_path / "power.txt", list(range(nb_rows)), missing_rows)
+
+    dataset = HouseholdPowerDataset(str(tmp_path / "power.txt"), sequence_length)
+
+    assert len(dataset) == (nb_rows - len(missing_rows) - 1) // sequence_length
+    for sample in [dataset[index] for index in range(len(dataset))]:
+        assert sample.input.size() == (sequence_length, 6)
+        assert sample.delta_t.size() == (sequence_length,)
+        assert sample.target.size() == (sequence_length, 1)

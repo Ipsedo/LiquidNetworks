@@ -21,7 +21,6 @@ class HouseholdPowerDataset(AbstractDataset[th.Tensor]):
         self.__seq_length = sequence_length
 
         self.__df = pd.read_csv(csv_path, sep=";", header=0, low_memory=False)
-        self.__df = self.__df.iloc[len(self.__df) % self.__seq_length :, :]
         self.__df["timestamp"] = pd.to_datetime(
             self.__df["Date"] + " " + self.__df["Time"], format="%d/%m/%Y %H:%M:%S"
         )
@@ -45,8 +44,11 @@ class HouseholdPowerDataset(AbstractDataset[th.Tensor]):
         for c in self.__features_column:
             self.__df[c] = self.__df[c].astype(float).fillna(0.0)
 
+        # an item spans sequence_length + 1 rows
+        self.__df = self.__df.iloc[(len(self.__df) - 1) % self.__seq_length :, :]
+
     def __len__(self) -> int:
-        return len(self.__df) // self.__seq_length
+        return (len(self.__df) - 1) // self.__seq_length
 
     def __getitem__(self, index: int) -> Sample[th.Tensor]:
         index_start = index * self.__seq_length
