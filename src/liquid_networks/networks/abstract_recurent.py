@@ -18,13 +18,10 @@ class AbstractLiquidRecurrent[T](ABC, nn.Module):
         input_size: int,
         unfolding_steps: int,
         activation_function: Callable[[th.Tensor], th.Tensor],
-        delta_t: float,
     ) -> None:
         super().__init__()
 
-        self.__cell = LiquidCell(
-            neuron_number, input_size, unfolding_steps, activation_function, delta_t
-        )
+        self.__cell = LiquidCell(neuron_number, input_size, unfolding_steps, activation_function)
 
         self.__neuron_number = neuron_number
 
@@ -40,7 +37,7 @@ class AbstractLiquidRecurrent[T](ABC, nn.Module):
         return self.__cell.activation_function
 
     @abstractmethod
-    def _process_input(self, i: T) -> th.Tensor:
+    def _process_input(self, i: T, delta_t: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
         pass
 
     @abstractmethod
@@ -51,8 +48,9 @@ class AbstractLiquidRecurrent[T](ABC, nn.Module):
     def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
         pass
 
-    def forward(self, i: T) -> th.Tensor:
-        i_encoded = self._process_input(i)
+    def forward(self, i: T, delta_t: th.Tensor) -> th.Tensor:
+        # delta_t: (batch, time), nominal sampling periods
+        i_encoded, delta_t_encoded = self._process_input(i, delta_t)
         x_t = self._get_first_x(i_encoded.size(0))
 
         assert (
@@ -62,7 +60,7 @@ class AbstractLiquidRecurrent[T](ABC, nn.Module):
         results = []
 
         for t in range(i_encoded.size(1)):
-            x_t = self.__cell(x_t, i_encoded[:, t, :])
+            x_t = self.__cell(x_t, i_encoded[:, t, :], delta_t_encoded[:, t])
             results.append(self._output_processing(x_t))
 
         return self._sequence_processing(results)
@@ -81,6 +79,5 @@ class AbstractLiquidRecurrentFactory[T](BaseFactory, ABC):
         neuron_number: int,
         unfolding_steps: int,
         act_fn: Callable[[th.Tensor], th.Tensor],
-        delta_t: float,
     ) -> AbstractLiquidRecurrent[T]:
         pass

@@ -1,13 +1,22 @@
 from abc import ABC, abstractmethod
-from typing import Any, Callable
+from typing import Callable
 
 import torch as th
-from torch.utils.data import Dataset
+from torch.utils.data import Dataset, default_collate
 
 from liquid_networks import networks
 from liquid_networks.factory import BaseFactory
 
 from .prediction_register import AbstractPredictionRegister
+from .sample import Batch, Sample
+
+
+def _stack_samples[T](samples: list[Sample[T]]) -> Batch[T]:
+    return Batch(
+        input=default_collate([s.input for s in samples]),
+        delta_t=th.stack([s.delta_t for s in samples]),
+        target=th.stack([s.target for s in samples]),
+    )
 
 
 class AbstractDataset[T](ABC, Dataset):
@@ -21,7 +30,7 @@ class AbstractDataset[T](ABC, Dataset):
         pass
 
     @abstractmethod
-    def __getitem__(self, index: int) -> tuple[T, th.Tensor]:
+    def __getitem__(self, index: int) -> Sample[T]:
         pass
 
     @property
@@ -36,11 +45,18 @@ class AbstractDataset[T](ABC, Dataset):
         return str(self)
 
     @property
-    def collate_fn(self) -> Callable[[list], Any] | None:
-        return None
+    def collate_fn(self) -> Callable[[list[Sample[T]]], Batch[T]]:
+        return _stack_samples
+
+    def to_device(self, batch: Batch[T], device: th.device) -> Batch[T]:
+        return Batch(
+            input=self._input_to_device(batch.input, device),
+            delta_t=batch.delta_t.to(device),
+            target=batch.target.to(device),
+        )
 
     @abstractmethod
-    def to_device(self, data: T, device: th.device) -> T:
+    def _input_to_device(self, data: T, device: th.device) -> T:
         pass
 
     @abstractmethod

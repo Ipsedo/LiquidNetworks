@@ -46,7 +46,6 @@ The model options must be those of the training run.
 | `--seed` | `314159` | torch and python seed (training) |
 | `--neuron-number` | `32` | LTC state size $N$ |
 | `--unfolding-steps` | `6` | solver sub-steps $L$ per input sample |
-| `--delta-t` | `1.0` | time step $\Delta t$ per input sample |
 | `--task-type` | required | `regression`, `positive_regression`, `classification`, `multi_labels`, `last_classification`, `brain_activity`, `bfrb`, `bfrb_features` |
 | `--activation-function` | required | `mish`, `tanh`, `sigmoid`, `relu`, `gelu`, `leaky_relu`, `hard_tanh` |
 | `-mp`, `--model-parameters` | `[]` | repeated `key=value`, keys per task below |
@@ -100,6 +99,10 @@ The model options must be those of the training run.
 | `brain_activity` | `brain_activity` | `normalize` (False) | folder of `<id>_eeg.pt`, `<id>_classes.pt` |
 | `bfrb` | `bfrb` | `normalize_grid` (True), `normalize_features` (True) | folder of `<id>_features.pth`, `<id>_grids.pth`, `<id>_target.pth` |
 | `bfrb_features` | `bfrb_features` | `normalize_features` (True) | folder of `<id>_features.pth`, `<id>_target.pth`, `class_to_idx.json` |
+
+$\Delta t$ (time elapsed between two input samples, in nominal sampling periods) comes from the
+data: `household_power` computes it from `Date`/`Time` (1-minute period, a gap of $k$ minutes
+gives $k$); the other datasets have no timestamps and use $1$.
 
 Boolean keys are parsed with `bool(str)`: any non-empty value, `false` included, gives `True`.
 

@@ -15,7 +15,6 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[tuple[th.Tensor, th.Tensor]]):
         neuron_number: int,
         unfolding_steps: int,
         activation_function: Callable[[th.Tensor], th.Tensor],
-        delta_t: float,
         dropout: float,
     ) -> None:
         channels = [
@@ -26,9 +25,7 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[tuple[th.Tensor, th.Tensor]]):
 
         ltc_input_size = self.nb_features + channels[-1][1]
 
-        super().__init__(
-            neuron_number, ltc_input_size, unfolding_steps, activation_function, delta_t
-        )
+        super().__init__(neuron_number, ltc_input_size, unfolding_steps, activation_function)
 
         self.__grid_encoder = nn.Sequential(
             *[
@@ -48,7 +45,9 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[tuple[th.Tensor, th.Tensor]]):
 
         self.__cls_token = nn.Parameter(th.zeros(1, 1, ltc_input_size))
 
-    def _process_input(self, i: tuple[th.Tensor, th.Tensor]) -> th.Tensor:
+    def _process_input(
+        self, i: tuple[th.Tensor, th.Tensor], delta_t: th.Tensor
+    ) -> tuple[th.Tensor, th.Tensor]:
         grids, features = i
 
         b, t = grids.size()[:2]
@@ -57,12 +56,15 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[tuple[th.Tensor, th.Tensor]]):
             self.__grid_encoder(grids.flatten(0, 1)).flatten(1, -1), 0, (b, t)
         )
 
-        return th.cat(
-            [
-                th.cat([encoded_grids, features], dim=-1),
-                self.__cls_token.repeat(b, 1, 1),
-            ],
-            dim=1,
+        return (
+            th.cat(
+                [
+                    th.cat([encoded_grids, features], dim=-1),
+                    self.__cls_token.repeat(b, 1, 1),
+                ],
+                dim=1,
+            ),
+            th.cat([delta_t, th.ones(b, 1, device=delta_t.device)], dim=1),
         )
 
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
@@ -95,10 +97,9 @@ class BfrbLiquidRecurrentFactory(AbstractLiquidRecurrentFactory[tuple[th.Tensor,
         neuron_number: int,
         unfolding_steps: int,
         act_fn: Callable[[th.Tensor], th.Tensor],
-        delta_t: float,
     ) -> AbstractLiquidRecurrent[tuple[th.Tensor, th.Tensor]]:
         return BfrbLiquidRecurrent(
-            neuron_number, unfolding_steps, act_fn, delta_t, self._get_config("dropout", float)
+            neuron_number, unfolding_steps, act_fn, self._get_config("dropout", float)
         )
 
 
@@ -111,7 +112,6 @@ class BfrbFeaturesOnlyLiquidRecurrent(AbstractLiquidRecurrent[th.Tensor]):
         neuron_number: int,
         unfolding_steps: int,
         activation_function: Callable[[th.Tensor], th.Tensor],
-        delta_t: float,
         dropout: float,
     ) -> None:
         super().__init__(
@@ -119,7 +119,6 @@ class BfrbFeaturesOnlyLiquidRecurrent(AbstractLiquidRecurrent[th.Tensor]):
             self.nb_features,
             unfolding_steps,
             activation_function,
-            delta_t,
         )
 
         self.__to_output = nn.Sequential(
@@ -132,8 +131,8 @@ class BfrbFeaturesOnlyLiquidRecurrent(AbstractLiquidRecurrent[th.Tensor]):
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
         return out
 
-    def _process_input(self, i: th.Tensor) -> th.Tensor:
-        return i
+    def _process_input(self, i: th.Tensor, delta_t: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+        return i, delta_t
 
     def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
         stacked_output = th.stack(outputs, dim=1)
@@ -158,8 +157,7 @@ class BfrbFeaturesOnlyLiquidRecurrentFactory(AbstractLiquidRecurrentFactory[th.T
         neuron_number: int,
         unfolding_steps: int,
         act_fn: Callable[[th.Tensor], th.Tensor],
-        delta_t: float,
     ) -> AbstractLiquidRecurrent[th.Tensor]:
         return BfrbFeaturesOnlyLiquidRecurrent(
-            neuron_number, unfolding_steps, act_fn, delta_t, self._get_config("dropout", float)
+            neuron_number, unfolding_steps, act_fn, self._get_config("dropout", float)
         )

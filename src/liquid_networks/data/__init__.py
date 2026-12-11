@@ -9,6 +9,7 @@ from .datasets import (
     HouseholdPowerDatasetFactory,
     MotionSenseDatasetFactory,
 )
+from .sample import Batch, Sample
 
 
 class DatasetNames(StrEnum):

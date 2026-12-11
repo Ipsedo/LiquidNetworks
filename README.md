@@ -16,8 +16,8 @@ $I(t)$ through a learned network $f$:
 
 $$\frac{dx(t)}{dt} = -\Big[\frac{1}{\tau} + f\big(x(t), I(t), \theta\big)\Big] \odot x(t) + f\big(x(t), I(t), \theta\big) \odot A$$
 
-It is integrated with the paper's **fused solver**, unfolded $L$ times per input sample over a step
-$\Delta t$:
+It is integrated with the paper's **fused solver**, unfolded $L$ times per input sample over the
+time $\Delta t$ elapsed since the previous sample, given by the dataset:
 
 $$x(t+\Delta t) = \frac{x(t) + \Delta t\, f \odot A}{1 + \Delta t\,\big(1/\tau + f\big)}$$
 
@@ -26,8 +26,8 @@ time.
 
 ## Features
 
-- Fused-solver LTC cell with configurable state size $N$, unfolding steps $L$, time step
-  $\Delta t$ and activation function.
+- Fused-solver LTC cell with configurable state size $N$, unfolding steps $L$ and activation
+  function; per-step $\Delta t$ from the data (irregular sampling supported).
 - Task heads: regression, positive regression, classification (per step or last step),
   multi-label, and dataset-specific heads (EEG brain activity, BFRB sensor data).
 - Losses and task metrics per task type (accuracy, macro-F1, per-class recall, KL divergence,

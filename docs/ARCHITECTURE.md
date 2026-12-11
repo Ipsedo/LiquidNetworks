@@ -53,12 +53,12 @@ classDiagram
     class LiquidCell {
         A
         raw_tau
-        forward(x_t, input_t) x_next
+        forward(x_t, input_t, delta_t) x_next
     }
     class AbstractLiquidRecurrent~T~ {
         <<abstract>>
-        forward(i: T) Tensor
-        #_process_input(i: T) Tensor
+        forward(i: T, delta_t) Tensor
+        #_process_input(i: T, delta_t) (Tensor, Tensor)
         #_output_processing(out) Tensor
         #_sequence_processing(outputs) Tensor
     }
@@ -82,13 +82,15 @@ classDiagram
     AbstractLiquidRecurrent <|-- BfrbFeaturesOnlyLiquidRecurrent
 ```
 
-`AbstractLiquidRecurrent.forward` encodes the input (`_process_input` → `(batch, time,
-features)`), draws $x(0)$, applies the cell once per time step, maps each state through
+`AbstractLiquidRecurrent.forward(i, delta_t)` encodes the input and its time steps
+(`_process_input` → `(batch, time, features)`, `(batch, time)`; an encoder that resamples time
+resamples $\Delta t$ too, a CLS step gets $\Delta t = 1$), draws $x(0)$, applies the cell once per
+time step with that step's $\Delta t$, maps each state through
 `_output_processing`, then reduces the list of outputs with `_sequence_processing` (stack over
 time, last step, or attention pooling).
 
 Each concrete recurrent has a factory (`*LiquidRecurrentFactory`) that reads its `-mp` keys and
-builds it from `neuron_number`, `unfolding_steps`, the activation and `delta_t`.
+builds it from `neuron_number`, `unfolding_steps` and the activation.
 
 | `TaskType` | recurrent | loss | output |
 |---|---|---|---|
@@ -115,9 +117,21 @@ classDiagram
     class AbstractDataset~T~ {
         <<abstract>>
         task_type TaskType
-        collate_fn
-        to_device(data, device) T
+        __getitem__(index) Sample~T~
+        collate_fn(samples) Batch~T~
+        to_device(batch, device) Batch~T~
+        #_input_to_device(data: T, device) T
         get_prediction_register() AbstractPredictionRegister
+    }
+    class Sample~T~ {
+        input: T
+        delta_t (time)
+        target
+    }
+    class Batch~T~ {
+        input: T
+        delta_t (batch, time)
+        target
     }
     class AbstractPredictionRegister {
         <<abstract>>
@@ -127,7 +141,13 @@ classDiagram
     BaseFactory <|-- AbstractDatasetFactory
     AbstractDatasetFactory ..> AbstractDataset : builds
     AbstractDataset ..> AbstractPredictionRegister : builds
+    AbstractDataset ..> Sample : builds
+    AbstractDataset ..> Batch : collates
 ```
+
+`Sample` / `Batch` (`data/sample.py`, frozen pydantic) carry the input, the target and
+$\Delta t$, the time elapsed since the previous step in nominal sampling periods of the dataset
+(first step 1; padded steps 0, so the cell leaves the state unchanged on them).
 
 | `DatasetNames` | dataset | `TaskType` | prediction export |
 |---|---|---|---|
@@ -153,7 +173,7 @@ sequenceDiagram
     T->>F: start_run(run_name), log_params
     loop epoch
         loop batch (shuffle, drop_last)
-            T->>M: forward(features)
+            T->>M: forward(batch.input, batch.delta_t)
             T->>T: loss (batchmean), backward, clip_grad_norm 1.0, Adam step
             T->>F: loss, loss_smoothed, grad_norm (step)
             T->>S: tick_save()

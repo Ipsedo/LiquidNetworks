@@ -48,13 +48,12 @@ def model_predict_on_dataset[T](
         valid_loss = 0.0
         nb_valid_examples = 0
 
-        for i, (f_v, y_v) in enumerate(valid_dataloader):
-            f_v = valid_dataset.to_device(f_v, device)
-            y_v = y_v.to(device=device)
+        for i, batch in enumerate(valid_dataloader):
+            batch = valid_dataset.to_device(batch, device)
 
-            pred = ltc(f_v)
-            valid_loss += loss_fn(pred, y_v, "sum").item()
-            task_metric.add(pred, y_v)
+            pred = ltc(batch.input, batch.delta_t)
+            valid_loss += loss_fn(pred, batch.target, "sum").item()
+            task_metric.add(pred, batch.target)
 
             if callback_batch_iter is not None:
                 callback_batch_iter(i, len(valid_dataset))
@@ -62,7 +61,7 @@ def model_predict_on_dataset[T](
             if prediction_output_folder is not None:
                 pred_register.register_batch(i * batch_size, pred)
 
-            nb_valid_examples += y_v.size(0)
+            nb_valid_examples += batch.target.size(0)
 
         ltc.train()
 

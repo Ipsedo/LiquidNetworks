@@ -13,7 +13,7 @@ did, nothing more.
 | 2025-08-23 | factories for models and datasets, configured by `key=value` parameters | validated | `-mp` / `-dp` CLI options |
 | 2025-08-24 | random initialisation of the cell weights + global seed | validated | $\mathcal{N}(0, 0.1^2)$, `--seed` |
 | 2025-08-24 | $\tau$ through a softplus | validated | positivity by reparametrisation |
-| 2025-08-25 | $\Delta t$ as a hyperparameter | validated | `--delta-t` |
+| 2025-08-25 | $\Delta t$ as a hyperparameter | lifted 2026-12-12 | `--delta-t`; replaced by $\Delta t$ from the data |
 | 2025-08-28 | cosine-annealing learning-rate scheduler | refuted | no effect observed; removed |
 | 2025-08-31 | $A$ initialised to ones | validated | |
 | 2025-09-10 | $\tau = \operatorname{softplus}(\rho) + \varepsilon$ | validated | $\varepsilon = 10^{-3}$ |
@@ -22,3 +22,4 @@ did, nothing more.
 | 2026-12-11 | runs tracked on an MLflow server (`MLFLOW_TRACKING_URI`) | validated | analysis tooling reads the server, no local `mlruns/` |
 | 2026-12-11 | task metrics as `AbstractTaskMetric` accumulators per `TaskType`, returned in `Evaluation` | validated | classification: accuracy, macro-F1, per-class recall; `brain_activity`: mean KL + accuracy; regression and `multi_labels`: MSE, MAE, $R^2$; logged `eval_*` by `predict`, `valid_*` by `train` |
 | 2026-12-11 | `brain_activity` loss: $KL(q \,\|\, \operatorname{softmax} z)$ on logits | validated | replaces `cross_entropy`, whose 1-D target assert (2025-08-28) rejected the `(B, 6)` soft targets; same gradient as soft cross-entropy, value equals the task metric `kl_div` |
+| 2026-12-12 | per-step $\Delta t$ from the data, passed to `forward(i, delta_t)` | validated | unit = nominal sampling period of the dataset; timestamps when available (`household_power`), else 1; first step 1; padding 0; strided conv sums $\Delta t$ per stride window; CLS step 1; items and batches as pydantic `Sample` / `Batch`; `--delta-t` removed |

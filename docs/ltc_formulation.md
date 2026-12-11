@@ -39,19 +39,21 @@ table, dataset, split, metric definition and value it relies on.
 | $f$ init | — | $W, W_r \sim \mathcal{N}(0, 0.1^2)$, $b = 0$ |
 | $\tau$ | $\tau > 0$ | $\tau = \operatorname{softplus}(\rho) + 10^{-3}$, $\rho$ learned, init $0$ ⟹ $\tau_0 = \ln 2 + 10^{-3}$ |
 | $A$ | learned | learned, shape $(1, N)$, init $1$ |
-| solver | fused, $L$ unfolds of $\Delta t$ | fused, $L$ = `--unfolding-steps` sub-steps of $\Delta t / L$, $\Delta t$ = `--delta-t` per input sample |
+| solver | fused, $L$ unfolds of $\Delta t$ | fused, $L$ = `--unfolding-steps` sub-steps of $\Delta t_{b,k} / L$, $\Delta t_{b,k}$ = time since the previous input of sequence $b$, from the dataset |
 | $x(0)$ | — | $x(0) \sim \mathcal{N}(0, 0.1^2)$ i.i.d., drawn at every forward, training **and** evaluation |
-| time | irregular $\Delta t$ possible | constant $\Delta t$ for every sample of every sequence |
+| time | irregular $\Delta t$ possible | per-step $\Delta t \in \mathbb{R}^{B \times T}_{\ge 0}$ in nominal sampling periods of the dataset: from timestamps when the data has them (`household_power`), else $1$; first step $1$; padded steps $0$ (exact identity); strided conv encoder sums $\Delta t$ over its stride window; CLS step $1$ |
 | readout | task dependent | `AbstractLiquidRecurrent` hooks: `_process_input` (encoder), `_output_processing` (per-step head), `_sequence_processing` (all steps / last step) |
 
 ## Deviations and their consequences (facts, not remedies)
 
 - **Sign of $f$.** With $\varphi \in \{$sigmoid, relu$\}$, $f \ge 0$: the denominator
-  $1 + \Delta t'(1/\tau + f) > 1$ ($\Delta t' = \Delta t / L$) and Theorems 1–2 apply when $\varphi$
+  $1 + \Delta t'(1/\tau + f) > 1$ ($\Delta t' = \Delta t / L > 0$) and Theorems 1–2 apply when $\varphi$
   is also bounded (sigmoid). With $\varphi \in \{$tanh, hard_tanh, mish, gelu, leaky_relu$\}$, $f$
   can be negative: the paper's bounds do not apply; the denominator stays positive when
   $f \ge -m$ with $\Delta t'\,(m - 1/\tau) < 1$ (tanh, hard_tanh: $m = 1$; mish: $m \approx 0.31$;
   gelu: $m \approx 0.17$), and has no positive lower bound with leaky_relu.
+- **Time unit**: $\Delta t$, hence $\tau$, is in nominal sampling periods of each dataset, not
+  seconds; $\tau$ learned on one dataset is not comparable in seconds to $\tau$ on another.
 - **Random initial state at evaluation**: two `predict` runs on the same checkpoint and data give
   different predictions; an evaluation verdict states its spread over repeated passes or fixes
   the seed.

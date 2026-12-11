@@ -9,6 +9,7 @@ from liquid_networks import networks
 
 from ..abstract_dataset import AbstractDataset, AbstractDatasetFactory
 from ..prediction_register import AbstractPredictionRegister, NoPredictionRegister
+from ..sample import Sample
 
 
 class HarmfulBrainActivityDataset(AbstractDataset[th.Tensor]):
@@ -30,7 +31,7 @@ class HarmfulBrainActivityDataset(AbstractDataset[th.Tensor]):
     def __len__(self) -> int:
         return len(self.__index_list)
 
-    def __getitem__(self, index: int) -> tuple[th.Tensor, th.Tensor]:
+    def __getitem__(self, index: int) -> Sample[th.Tensor]:
         file_index = self.__index_list[index]
 
         features = th.abs(th.load(join(self._data_path, f"{file_index}_eeg.pt")))
@@ -41,16 +42,17 @@ class HarmfulBrainActivityDataset(AbstractDataset[th.Tensor]):
                 th.std(features, dim=0, keepdim=True) + 1e-8
             )
 
-        return (
-            features,
-            th.load(join(self._data_path, f"{file_index}_classes.pt")),
+        return Sample(
+            input=features,
+            delta_t=th.ones(features.size(0)),
+            target=th.load(join(self._data_path, f"{file_index}_classes.pt")),
         )
 
     @property
     def task_type(self) -> networks.TaskType:
         return networks.TaskType.BRAIN_ACTIVITY
 
-    def to_device(self, data: th.Tensor, device: th.device) -> th.Tensor:
+    def _input_to_device(self, data: th.Tensor, device: th.device) -> th.Tensor:
         return data.to(device)
 
     def get_prediction_register(self) -> AbstractPredictionRegister:

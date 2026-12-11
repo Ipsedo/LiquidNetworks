@@ -1,3 +1,5 @@
+from typing import Final
+
 import pandas as pd
 import torch as th
 
@@ -5,6 +7,9 @@ from liquid_networks import networks
 
 from ..abstract_dataset import AbstractDataset, AbstractDatasetFactory
 from ..prediction_register import AbstractPredictionRegister, NoPredictionRegister
+from ..sample import Sample
+
+_SAMPLING_PERIOD: Final[pd.Timedelta] = pd.Timedelta(minutes=1)
 
 
 # https://archive.ics.uci.edu/dataset/235/individual+household+electric+power+consumption
@@ -17,6 +22,9 @@ class HouseholdPowerDataset(AbstractDataset[th.Tensor]):
 
         self.__df = pd.read_csv(csv_path, sep=";", header=0, low_memory=False)
         self.__df = self.__df.iloc[len(self.__df) % self.__seq_length :, :]
+        self.__df["timestamp"] = pd.to_datetime(
+            self.__df["Date"] + " " + self.__df["Time"], format="%d/%m/%Y %H:%M:%S"
+        )
         self.__df = self.__df.drop(columns=["Date", "Time"])
 
         self.__target_variable = "Global_active_power"
@@ -40,7 +48,7 @@ class HouseholdPowerDataset(AbstractDataset[th.Tensor]):
     def __len__(self) -> int:
         return len(self.__df) // self.__seq_length
 
-    def __getitem__(self, index: int) -> tuple[th.Tensor, th.Tensor]:
+    def __getitem__(self, index: int) -> Sample[th.Tensor]:
         index_start = index * self.__seq_length
         index_end = (index + 1) * self.__seq_length
 
@@ -48,17 +56,19 @@ class HouseholdPowerDataset(AbstractDataset[th.Tensor]):
 
         features_df = sub_df[self.__features_column].iloc[:-1, :]
         target_variable = sub_df[[self.__target_variable]].iloc[1:, :]
+        delta_t = (sub_df["timestamp"].iloc[:-1].diff() / _SAMPLING_PERIOD).fillna(1.0)
 
-        return (
-            th.tensor(features_df.to_numpy(), dtype=th.float),
-            th.tensor(target_variable.to_numpy(), dtype=th.float),
+        return Sample(
+            input=th.tensor(features_df.to_numpy(), dtype=th.float),
+            delta_t=th.tensor(delta_t.to_numpy(), dtype=th.float),
+            target=th.tensor(target_variable.to_numpy(), dtype=th.float),
         )
 
     @property
     def task_type(self) -> networks.TaskType:
         return networks.TaskType.POSITIVE_REGRESSION
 
-    def to_device(self, data: th.Tensor, device: th.device) -> th.Tensor:
+    def _input_to_device(self, data: th.Tensor, device: th.device) -> th.Tensor:
         return data.to(device)
 
     def get_prediction_register(self) -> AbstractPredictionRegister:

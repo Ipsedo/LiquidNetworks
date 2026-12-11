@@ -81,13 +81,12 @@ def train_main(model_options: ModelOptions, train_options: TrainOptions) -> None
                 collate_fn=train_dataset.collate_fn,
             )
 
-            for f, y in train_dataloader:
+            for batch in train_dataloader:
 
-                f = train_dataset.to_device(f, device)
-                y = y.to(device=device)
+                batch = train_dataset.to_device(batch, device)
 
-                out = ltc(f)
-                loss = loss_fn(out, y, "batchmean")
+                out = ltc(batch.input, batch.delta_t)
+                loss = loss_fn(out, batch.target, "batchmean")
 
                 optim.zero_grad(set_to_none=True)
                 loss.backward()

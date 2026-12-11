@@ -22,7 +22,6 @@ class ModelOptions(BaseModel):
     neuron_number: int
     unfolding_steps: int
     activation_function: ActivationFunction
-    delta_t: float
     task_type: TaskType
     model_parameters: dict[str, str]
     cuda: bool
@@ -32,7 +31,6 @@ class ModelOptions(BaseModel):
             self.neuron_number,
             self.unfolding_steps,
             get_activation_fn(self.activation_function),
-            self.delta_t,
         )
 
     def get_loss_function(

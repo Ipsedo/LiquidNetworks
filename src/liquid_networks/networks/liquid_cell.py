@@ -58,7 +58,6 @@ class LiquidCell(nn.Module):
         input_size: int,
         unfolding_steps: int,
         activation_function: Callable[[th.Tensor], th.Tensor],
-        delta_t: float,
     ) -> None:
         super().__init__()
 
@@ -68,21 +67,21 @@ class LiquidCell(nn.Module):
         self.__f = CellModel(neuron_number, input_size, activation_function)
 
         self.__unfolding_steps = unfolding_steps
-        self.__delta_t = delta_t
 
     @property
     def __tau(self) -> th.Tensor:
         # pylint: disable=not-callable
         return th_f.softplus(self.__raw_tau) + 1e-3
 
-    def forward(self, x_t: th.Tensor, input_t: th.Tensor) -> th.Tensor:
+    def forward(self, x_t: th.Tensor, input_t: th.Tensor, delta_t: th.Tensor) -> th.Tensor:
+        # delta_t: (batch,), nominal sampling periods
         x_t_next = x_t
-        delta_t = self.__delta_t / self.__unfolding_steps
+        sub_delta_t = delta_t.unsqueeze(-1) / self.__unfolding_steps
 
         for _ in range(self.__unfolding_steps):
             f = self.__f(x_t_next, input_t)
-            x_t_next = (x_t_next + delta_t * f * self.__a) / (
-                1.0 + delta_t * (1.0 / self.__tau + f)
+            x_t_next = (x_t_next + sub_delta_t * f * self.__a) / (
+                1.0 + sub_delta_t * (1.0 / self.__tau + f)
             )
 
         return x_t_next

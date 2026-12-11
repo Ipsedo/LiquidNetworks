@@ -9,6 +9,7 @@ from liquid_networks import networks
 
 from ..abstract_dataset import AbstractDataset, AbstractDatasetFactory
 from ..prediction_register import AbstractPredictionRegister, NoPredictionRegister
+from ..sample import Sample
 
 
 # MotionSense Dataset: Sensor Based Human Activity and Attribute Recognition
@@ -78,7 +79,7 @@ class MotionSenseDataset(AbstractDataset[th.Tensor]):
     def __len__(self) -> int:
         return len(self.__df) // self.__seq_length
 
-    def __getitem__(self, index: int) -> tuple[th.Tensor, th.Tensor]:
+    def __getitem__(self, index: int) -> Sample[th.Tensor]:
         index_start = index * self.__seq_length
         index_end = (index + 1) * self.__seq_length
 
@@ -87,15 +88,17 @@ class MotionSenseDataset(AbstractDataset[th.Tensor]):
         features_df = sub_df[self.__features_columns].astype(float).fillna(0)
         target_variable = self.__class_to_idx[sub_df[self.__target_column].iloc[0]]
 
-        return th.tensor(features_df.to_numpy(), dtype=th.float), th.tensor(
-            target_variable, dtype=th.long
+        return Sample(
+            input=th.tensor(features_df.to_numpy(), dtype=th.float),
+            delta_t=th.ones(len(features_df)),
+            target=th.tensor(target_variable, dtype=th.long),
         )
 
     @property
     def task_type(self) -> networks.TaskType:
         return networks.TaskType.LAST_CLASSIFICATION
 
-    def to_device(self, data: th.Tensor, device: th.device) -> th.Tensor:
+    def _input_to_device(self, data: th.Tensor, device: th.device) -> th.Tensor:
         return data.to(device)
 
     def get_prediction_register(self) -> AbstractPredictionRegister:

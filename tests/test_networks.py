@@ -3,7 +3,10 @@ import torch as th
 
 from liquid_networks.networks.liquid_cell import CellModel, LiquidCell
 from liquid_networks.networks.recurrents.bfrb import BfrbLiquidRecurrent
-from liquid_networks.networks.recurrents.brain_activity import BrainActivityLiquidRecurrent
+from liquid_networks.networks.recurrents.brain_activity import (
+    BrainActivityLiquidRecurrent,
+    CausalConvBlock,
+)
 from liquid_networks.networks.recurrents.simple import LiquidRecurrent
 from liquid_networks.networks.recurrents.variants import LastLiquidRecurrent
 
@@ -29,12 +32,12 @@ def test_f(batch_size: int, neuron_number: int, input_size: int) -> None:
 @pytest.mark.parametrize("input_size", [2, 4])
 @pytest.mark.parametrize("unfolding_steps", [2, 4])
 def test_cell(batch_size: int, neuron_number: int, input_size: int, unfolding_steps: int) -> None:
-    c = LiquidCell(neuron_number, input_size, unfolding_steps, th.tanh, 1.0)
+    c = LiquidCell(neuron_number, input_size, unfolding_steps, th.tanh)
 
     x_t = th.randn(batch_size, neuron_number)
     input_t = th.randn(batch_size, input_size)
 
-    out = c(x_t, input_t)
+    out = c(x_t, input_t, th.rand(batch_size))
 
     assert len(out.size()) == 2
     assert out.size(0) == batch_size
@@ -55,11 +58,11 @@ def test_recurrent(
     time_steps: int,
     output_size: int,
 ) -> None:
-    r = LiquidRecurrent(neuron_number, input_size, unfolding_steps, th.tanh, 1.0, output_size)
+    r = LiquidRecurrent(neuron_number, input_size, unfolding_steps, th.tanh, output_size)
 
     input_t = th.randn(batch_size, time_steps, input_size)
 
-    out = r(input_t)
+    out = r(input_t, th.rand(batch_size, time_steps))
 
     assert len(out.size()) == 3
     assert out.size(0) == batch_size
@@ -81,11 +84,11 @@ def test_recurrent_single(
     time_steps: int,
     output_size: int,
 ) -> None:
-    r = LastLiquidRecurrent(neuron_number, input_size, unfolding_steps, th.tanh, 1.0, output_size)
+    r = LastLiquidRecurrent(neuron_number, input_size, unfolding_steps, th.tanh, output_size)
 
     input_t = th.randn(batch_size, time_steps, input_size)
 
-    out = r(input_t)
+    out = r(input_t, th.rand(batch_size, time_steps))
 
     assert len(out.size()) == 2
     assert out.size(0) == batch_size
@@ -113,14 +116,13 @@ def test_recurrent_brain_activity(
         input_size,
         unfolding_steps,
         th.tanh,
-        1.0,
         nb_layer,
         factor,
     )
 
     input_t = th.randn(batch_size, time_steps, input_size)
 
-    out = r(input_t)
+    out = r(input_t, th.rand(batch_size, time_steps))
 
     assert len(out.size()) == 2
     assert out.size(0) == batch_size
@@ -137,13 +139,44 @@ def test_recurrent_bfrb(
     unfolding_steps: int,
     time_steps: int,
 ) -> None:
-    r = BfrbLiquidRecurrent(neuron_number, unfolding_steps, th.tanh, 1.0, 0.1)
+    r = BfrbLiquidRecurrent(neuron_number, unfolding_steps, th.tanh, 0.1)
 
     input_grids = th.randn(batch_size, time_steps, r.nb_grids, *r.grid_size)
     input_features = th.randn(batch_size, time_steps, r.nb_features)
 
-    out = r((input_grids, input_features))
+    out = r((input_grids, input_features), th.rand(batch_size, time_steps))
 
     assert len(out.size()) == 2
     assert out.size(0) == batch_size
     assert out.size(1) == r.output_size
+
+
+@pytest.mark.parametrize("batch_size", [2, 4])
+@pytest.mark.parametrize("neuron_number", [2, 4])
+@pytest.mark.parametrize("unfolding_steps", [1, 6])
+def test_cell_zero_delta_t_is_identity(
+    batch_size: int, neuron_number: int, unfolding_steps: int
+) -> None:
+    c = LiquidCell(neuron_number, 3, unfolding_steps, th.tanh)
+
+    x_t = th.randn(batch_size, neuron_number)
+
+    out = c(x_t, th.randn(batch_size, 3), th.zeros(batch_size))
+
+    assert th.equal(out, x_t)
+
+
+@pytest.mark.parametrize("batch_size", [2, 4])
+@pytest.mark.parametrize("time_steps", [7, 8])
+def test_conv_block_preserves_elapsed_time(batch_size: int, time_steps: int) -> None:
+    block = CausalConvBlock(3, 5, th.tanh)
+
+    u = th.randn(batch_size, 3, time_steps)
+    delta_t = th.rand(batch_size, time_steps)
+
+    u_out, delta_t_out = block(u, delta_t)
+
+    assert delta_t_out.size() == (batch_size, u_out.size(2))
+    # output j sits on input 2j
+    last_kept = 2 * (u_out.size(2) - 1)
+    assert th.allclose(delta_t_out.sum(dim=1), delta_t[:, : last_kept + 1].sum(dim=1))
