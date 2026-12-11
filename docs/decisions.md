@@ -20,3 +20,4 @@ did, nothing more.
 | 2026-10-17 | project managed by `uv`, `src/` layout | validated | Python 3.14 |
 | 2026-12-11 | judge of a run: task metrics on held-out data via `predict` | validated | training-loop metrics, `valid_loss` included, are indicators |
 | 2026-12-11 | runs tracked on an MLflow server (`MLFLOW_TRACKING_URI`) | validated | analysis tooling reads the server, no local `mlruns/` |
+| 2026-12-11 | task metrics as `AbstractTaskMetric` accumulators per `TaskType`, returned in `Evaluation` | validated | classification: accuracy, macro-F1, per-class recall; `brain_activity`: mean KL + accuracy; regression and `multi_labels`: MSE, MAE, $R^2$; logged `eval_*` by `predict`, `valid_*` by `train` |

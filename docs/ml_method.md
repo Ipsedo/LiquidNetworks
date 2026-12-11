@@ -33,14 +33,15 @@ can refute it, at the lowest cost that can refute it.
   training-loop metric (`loss`, `loss_smoothed`, `valid_loss`, `grad_norm`) or on an intermediate
   indicator ($\tau$ distribution, state norm) is reported as « indicator, task effect not
   established », never as a lever, never as "better".
-- **Task metric**: the quality measure of the task on held-out data, computed from the
-  predictions of `predict`: accuracy / macro-F1 / per-class recall for classification tasks
-  (`classification`, `last_classification`, `brain_activity`, `bfrb`, `bfrb_features`), MSE / MAE
-  in original units for regression tasks (`regression`, `positive_regression`), per-label error
-  for `multi_labels`. As of 2026-12-11 `predict` logs only `eval_loss`, and only `bfrb_features`
-  exports its predictions (`NoPredictionRegister` elsewhere): any other task metric is a new
-  evaluator — free to write as a scratchpad script that loads the checkpoint and the dataset
-  through `liquid_networks`; adding it to `predict` or a prediction register is a G2 Feature.
+- **Task metric**: the quality measure of the task on held-out data, logged by `predict` as
+  `eval_<name>` (and by `train` as `valid_<name>`), defined in `networks/task_metrics.py` and
+  listed per task type in `docs/USAGE.md` « Logged metrics »: accuracy / macro-F1 / per-class
+  recall for single-label classification, mean KL + accuracy for `brain_activity` (soft targets),
+  MSE / MAE / $R^2$ in target units for `regression`, `positive_regression`, `multi_labels`. Only
+  `bfrb_features` exports its predictions (`NoPredictionRegister` elsewhere): a task metric
+  outside this list (per sequence length, per time step) is a new evaluator — free to write as a
+  scratchpad script that loads the checkpoint and the dataset through `liquid_networks`; adding
+  it to `predict` or a prediction register is a G2 Feature.
 - **Trivial floor**: the task metric of a predictor that ignores the input (majority class,
   training-set mean, last-value persistence for forecasting). Always the reference for "has it
   learned". `ltc_0.pt` (after one optimiser step) is the untrained-network reference.

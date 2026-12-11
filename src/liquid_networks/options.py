@@ -12,8 +12,10 @@ from .networks import (
     get_activation_fn,
     get_loss_function,
     get_model_constructor,
+    get_task_metric,
 )
 from .networks.losses import ReductionType
+from .networks.task_metrics import AbstractTaskMetric
 
 
 class ModelOptions(BaseModel):
@@ -37,6 +39,9 @@ class ModelOptions(BaseModel):
         self,
     ) -> Callable[[th.Tensor, th.Tensor, ReductionType], th.Tensor]:
         return get_loss_function(self.task_type)
+
+    def get_task_metric(self) -> AbstractTaskMetric:
+        return get_task_metric(self.task_type)
 
     def get_device(self) -> th.device:
         if self.cuda:

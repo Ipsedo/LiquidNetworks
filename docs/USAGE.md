@@ -114,6 +114,17 @@ Notebooks in `notebooks/` prepare the brain activity and BFRB folders.
 | `grad_norm` | train | mean per-parameter gradient norm after clipping (total norm 1) |
 | `valid_loss` | train | mean loss per example on the valid set |
 | `eval_loss` | predict | mean loss per example on the evaluated set |
+| `valid_<name>` | train | task metric `<name>` on the valid set, at the steps of `valid_loss` |
+| `eval_<name>` | predict | task metric `<name>` on the evaluated set |
+
+Task metrics `<name>` per task type, over every example (every time step for `(B, T, C)`
+outputs):
+
+| task type | `<name>` |
+|---|---|
+| `classification`, `last_classification`, `bfrb`, `bfrb_features` | `accuracy`, `macro_f1`, `recall_<i>` per class index `i` present in the targets |
+| `brain_activity` | `kl_div` (mean $KL(q \| \mathrm{softmax}(z))$ per example), `accuracy` ($\arg\max$ against $\arg\max q$) |
+| `regression`, `positive_regression`, `multi_labels` | `mse`, `mae`, `r2` over every target element, target units |
 
 ## Checks
 

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from os import makedirs
 from os.path import exists, isdir
 from typing import Callable
@@ -10,7 +11,14 @@ from tqdm import tqdm
 from .data import AbstractDataset
 from .networks import AbstractLiquidRecurrent
 from .networks.losses import LossFunctionType
+from .networks.task_metrics import AbstractTaskMetric
 from .options import EvalOptions, ModelOptions
+
+
+@dataclass(frozen=True)
+class Evaluation:
+    loss: float
+    task: dict[str, float]
 
 
 def model_predict_on_dataset[T](
@@ -19,10 +27,11 @@ def model_predict_on_dataset[T](
     batch_size: int,
     device: th.device,
     loss_fn: LossFunctionType,
+    task_metric: AbstractTaskMetric,
     dataloader_workers: int,
     callback_batch_iter: Callable[[int, int], None] | None = None,
     prediction_output_folder: str | None = None,
-) -> float:
+) -> Evaluation:
     # pylint: disable=too-many-locals
     with th.no_grad():
         ltc.eval()
@@ -45,6 +54,7 @@ def model_predict_on_dataset[T](
 
             pred = ltc(f_v)
             valid_loss += loss_fn(pred, y_v, "sum").item()
+            task_metric.add(pred, y_v)
 
             if callback_batch_iter is not None:
                 callback_batch_iter(i, len(valid_dataset))
@@ -59,7 +69,7 @@ def model_predict_on_dataset[T](
         if prediction_output_folder is not None:
             pred_register.to_file(prediction_output_folder)
 
-        return valid_loss / nb_valid_examples
+        return Evaluation(valid_loss / nb_valid_examples, task_metric.results())
 
 
 def predict_main(model_options: ModelOptions, eval_options: EvalOptions) -> None:
@@ -96,16 +106,22 @@ def predict_main(model_options: ModelOptions, eval_options: EvalOptions) -> None
         def _callback(_: int, __: int) -> None:
             tqdm_bar.update(eval_options.batch_size)
 
-        eval_loss = model_predict_on_dataset(
+        evaluation = model_predict_on_dataset(
             ltc,
             dataset,
             eval_options.batch_size,
             device,
             loss_fn,
+            model_options.get_task_metric(),
             eval_options.workers,
             _callback,
             eval_options.output_folder,
         )
 
-        tqdm_bar.write(f"Eval loss = {eval_loss}")
-        mlflow.log_metric("eval_loss", eval_loss)
+        eval_metrics = {
+            "eval_loss": evaluation.loss,
+            **{f"eval_{name}": value for name, value in evaluation.task.items()},
+        }
+
+        tqdm_bar.write(f"Eval metrics = {eval_metrics}")
+        mlflow.log_metrics(eval_metrics)

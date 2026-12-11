@@ -34,13 +34,14 @@ flowchart TD
 | `networks/abstract_recurent` | `AbstractLiquidRecurrent[T]`, `AbstractLiquidRecurrentFactory[T]` |
 | `networks/recurrents` | task heads: `simple`, `variants`, `brain_activity`, `bfrb` |
 | `networks/losses` | losses per task, reduction `sum` or `batchmean` |
-| `networks/__init__` | `TaskType`, `ActivationFunction`, registries `get_model_constructor`, `get_loss_function`, `get_activation_fn` |
+| `networks/task_metrics` | `AbstractTaskMetric` accumulators: `ClassificationMetric`, `SoftClassificationMetric`, `RegressionMetric` |
+| `networks/__init__` | `TaskType`, `ActivationFunction`, registries `get_model_constructor`, `get_loss_function`, `get_task_metric`, `get_activation_fn` |
 | `data/abstract_dataset` | `AbstractDataset[T]`, `AbstractDatasetFactory[T]` |
 | `data/datasets` | `household_power`, `motion_sense`, `brain_activity`, `bfrb` |
 | `data/prediction_register` | `AbstractPredictionRegister`, `NoPredictionRegister` |
 | `data/__init__` | `DatasetNames`, registry `get_dataset_constructor` |
-| `options` | `ModelOptions`, `TrainOptions`, `EvalOptions` (pydantic): build model, loss, datasets, device |
-| `train`, `predict` | training loop and evaluation loop |
+| `options` | `ModelOptions`, `TrainOptions`, `EvalOptions` (pydantic): build model, loss, task metric, datasets, device |
+| `train`, `predict` | training loop and evaluation loop (`Evaluation`: loss and task metrics) |
 
 ## Networks
 
@@ -158,7 +159,8 @@ sequenceDiagram
             T->>S: tick_save()
             alt step % eval_every == 0 and valid set
                 T->>P: valid set (no_grad, eval mode)
-                T->>F: valid_loss (step)
+                P-->>T: Evaluation(loss, task)
+                T->>F: valid_loss, valid_<task metric> (step)
             end
         end
     end
@@ -166,4 +168,7 @@ sequenceDiagram
 
 `predict` loads `--model-path` into the model built from the same model options, runs
 `model_predict_on_dataset` over the dataset, writes the prediction export of the dataset's
-register into `output_folder`, and logs `eval_loss` to MLflow under its own `run_name`.
+register into `output_folder`, and logs `eval_loss` and `eval_<task metric>` to MLflow under its
+own `run_name`. Each evaluation feeds every batch to a fresh `AbstractTaskMetric` of the task
+type (`ModelOptions.get_task_metric`), which accumulates its statistics and returns them in
+`Evaluation.task`.

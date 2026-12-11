@@ -21,6 +21,12 @@ from .recurrents import (
     SigmoidLiquidRecurrentFactory,
     SoftplusLiquidRecurrentFactory,
 )
+from .task_metrics import (
+    AbstractTaskMetric,
+    ClassificationMetric,
+    RegressionMetric,
+    SoftClassificationMetric,
+)
 
 ModelFactoryConstructor = Callable[
     [dict[str, str]],
@@ -71,6 +77,17 @@ _LOSS_DICT: Final[dict[TaskType, LossFunctionType]] = {
     TaskType.BFRB_FEATURES: cross_entropy,
 }
 
+_TASK_METRIC_DICT: Final[dict[TaskType, Callable[[], AbstractTaskMetric]]] = {
+    TaskType.REGRESSION: RegressionMetric,
+    TaskType.POSITIVE_REGRESSION: RegressionMetric,
+    TaskType.CLASSIFICATION: ClassificationMetric,
+    TaskType.MULTI_LABELS: RegressionMetric,
+    TaskType.LAST_CLASSIFICATION: ClassificationMetric,
+    TaskType.BRAIN_ACTIVITY: SoftClassificationMetric,
+    TaskType.BFRB: ClassificationMetric,
+    TaskType.BFRB_FEATURES: ClassificationMetric,
+}
+
 _ACT_FN_DICT: Final[dict[ActivationFunction, Callable[[th.Tensor], th.Tensor]]] = {
     ActivationFunction.MISH: th_f.mish,
     ActivationFunction.RELU: th_f.relu,
@@ -92,3 +109,7 @@ def get_loss_function(task_type: TaskType) -> LossFunctionType:
 
 def get_activation_fn(act_fn: ActivationFunction) -> Callable[[th.Tensor], th.Tensor]:
     return _ACT_FN_DICT[act_fn]
+
+
+def get_task_metric(task_type: TaskType) -> AbstractTaskMetric:
+    return _TASK_METRIC_DICT[task_type]()

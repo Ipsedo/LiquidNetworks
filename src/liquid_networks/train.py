@@ -117,17 +117,24 @@ def train_main(model_options: ModelOptions, train_options: TrainOptions) -> None
                 model_saver.tick_save()
 
                 if valid_dataset is not None and tqdm_bar.n % train_options.eval_every == 0:
-                    valid_loss = model_predict_on_dataset(
+                    evaluation = model_predict_on_dataset(
                         ltc,
                         valid_dataset,
                         train_options.batch_size,
                         device,
                         loss_fn,
+                        model_options.get_task_metric(),
                         train_options.workers,
                         partial(__callback, desc=tqdm_bar.desc),
                     )
 
-                    valid_metric.add_result(valid_loss)
-                    mlflow.log_metric("valid_loss", valid_metric.get_last_metric(), step=tqdm_bar.n)
+                    valid_metric.add_result(evaluation.loss)
+                    mlflow.log_metrics(
+                        {
+                            "valid_loss": valid_metric.get_last_metric(),
+                            **{f"valid_{name}": value for name, value in evaluation.task.items()},
+                        },
+                        step=tqdm_bar.n,
+                    )
 
                 tqdm_bar.update(1)
