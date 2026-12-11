@@ -67,7 +67,10 @@ def mse_loss_time_series(
 
 def kl_div(outputs: th.Tensor, targets: th.Tensor, reduction: ReductionType) -> th.Tensor:
     assert len(outputs.size()) == 2
-    return _reduce(th_f.kl_div(outputs, targets, reduction="none").sum(dim=1), reduction)
+    return _reduce(
+        th_f.kl_div(th_f.log_softmax(outputs, dim=-1), targets, reduction="none").sum(dim=1),
+        reduction,
+    )
 
 
 def kl_div_time_series(

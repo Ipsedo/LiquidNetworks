@@ -72,7 +72,7 @@ _LOSS_DICT: Final[dict[TaskType, LossFunctionType]] = {
     TaskType.CLASSIFICATION: cross_entropy_time_series,
     TaskType.MULTI_LABELS: mse_loss_time_series,
     TaskType.LAST_CLASSIFICATION: cross_entropy,
-    TaskType.BRAIN_ACTIVITY: cross_entropy,
+    TaskType.BRAIN_ACTIVITY: kl_div,
     TaskType.BFRB: cross_entropy,
     TaskType.BFRB_FEATURES: cross_entropy,
 }

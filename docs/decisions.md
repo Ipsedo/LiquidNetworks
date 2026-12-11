@@ -21,3 +21,4 @@ did, nothing more.
 | 2026-12-11 | judge of a run: task metrics on held-out data via `predict` | validated | training-loop metrics, `valid_loss` included, are indicators |
 | 2026-12-11 | runs tracked on an MLflow server (`MLFLOW_TRACKING_URI`) | validated | analysis tooling reads the server, no local `mlruns/` |
 | 2026-12-11 | task metrics as `AbstractTaskMetric` accumulators per `TaskType`, returned in `Evaluation` | validated | classification: accuracy, macro-F1, per-class recall; `brain_activity`: mean KL + accuracy; regression and `multi_labels`: MSE, MAE, $R^2$; logged `eval_*` by `predict`, `valid_*` by `train` |
+| 2026-12-11 | `brain_activity` loss: $KL(q \,\|\, \operatorname{softmax} z)$ on logits | validated | replaces `cross_entropy`, whose 1-D target assert (2025-08-28) rejected the `(B, 6)` soft targets; same gradient as soft cross-entropy, value equals the task metric `kl_div` |
