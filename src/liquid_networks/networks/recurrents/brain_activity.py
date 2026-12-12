@@ -4,7 +4,11 @@ import torch as th
 from torch import nn
 from torch.nn import functional as th_f
 
-from ..abstract_recurent import AbstractLiquidRecurrent, AbstractLiquidRecurrentFactory
+from ..abstract_recurent import (
+    AbstractLiquidRecurrent,
+    AbstractLiquidRecurrentFactory,
+    EncodedSequence,
+)
 from ..function import ActFnModule
 from .simple import LiquidRecurrent
 
@@ -76,17 +80,12 @@ class BrainActivityLiquidRecurrent(LiquidRecurrent):
 
         self.__cls_token = nn.Parameter(th.randn(1, 1, channels[-1][1]))
 
-    def _process_input(self, i: th.Tensor, delta_t: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+    def _process_input(self, i: th.Tensor, delta_t: th.Tensor) -> EncodedSequence:
         u = i.transpose(1, 2)
         for block in self.__conv_blocks:
             u, delta_t = block(u, delta_t)
 
-        b = u.size(0)
-
-        return (
-            th.cat([u.transpose(1, 2), self.__cls_token.repeat(b, 1, 1)], dim=1),
-            th.cat([delta_t, th.ones(b, 1, device=delta_t.device)], dim=1),
-        )
+        return EncodedSequence(u.transpose(1, 2), delta_t).with_trailing_token(self.__cls_token)
 
     def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
         return outputs[-1]

@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from statistics import mean
 from typing import Callable
 
@@ -9,6 +10,30 @@ from torch import nn
 from liquid_networks.factory import BaseFactory
 
 from .liquid_cell import LiquidCell
+
+
+@dataclass(frozen=True)
+class EncodedSequence:
+    # (batch, time, features)
+    values: th.Tensor
+    # (batch, time), nominal sampling periods
+    delta_t: th.Tensor
+
+    def __post_init__(self) -> None:
+        assert (
+            len(self.values.size()) == 3
+        ), "Encoded values need to have 3 dimensions (Batch, Time, Features)"
+        assert (
+            self.values.size()[:2] == self.delta_t.size()
+        ), "Encoded delta_t needs to match the (Batch, Time) dimensions of the values"
+
+    def with_trailing_token(self, token: th.Tensor) -> "EncodedSequence":
+        # token: (1, 1, features), appended with delta_t = 1
+        b = self.values.size(0)
+        return EncodedSequence(
+            th.cat([self.values, token.repeat(b, 1, 1)], dim=1),
+            th.cat([self.delta_t, th.ones(b, 1, device=self.delta_t.device)], dim=1),
+        )
 
 
 class AbstractLiquidRecurrent[T](ABC, nn.Module):
@@ -37,7 +62,7 @@ class AbstractLiquidRecurrent[T](ABC, nn.Module):
         return self.__cell.activation_function
 
     @abstractmethod
-    def _process_input(self, i: T, delta_t: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+    def _process_input(self, i: T, delta_t: th.Tensor) -> EncodedSequence:
         pass
 
     @abstractmethod
@@ -50,17 +75,13 @@ class AbstractLiquidRecurrent[T](ABC, nn.Module):
 
     def forward(self, i: T, delta_t: th.Tensor) -> th.Tensor:
         # delta_t: (batch, time), nominal sampling periods
-        i_encoded, delta_t_encoded = self._process_input(i, delta_t)
-        x_t = self._get_first_x(i_encoded.size(0))
-
-        assert (
-            len(i_encoded.size()) == 3
-        ), "Processed input needs to have 3 dimensions (Batch, Time, Features)"
+        encoded = self._process_input(i, delta_t)
+        x_t = self._get_first_x(encoded.values.size(0))
 
         results = []
 
-        for t in range(i_encoded.size(1)):
-            x_t = self.__cell(x_t, i_encoded[:, t, :], delta_t_encoded[:, t])
+        for t in range(encoded.values.size(1)):
+            x_t = self.__cell(x_t, encoded.values[:, t, :], encoded.delta_t[:, t])
             results.append(self._output_processing(x_t))
 
         return self._sequence_processing(results)

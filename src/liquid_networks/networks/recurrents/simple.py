@@ -3,7 +3,11 @@ from typing import Callable
 import torch as th
 from torch import nn
 
-from ..abstract_recurent import AbstractLiquidRecurrent, AbstractLiquidRecurrentFactory
+from ..abstract_recurent import (
+    AbstractLiquidRecurrent,
+    AbstractLiquidRecurrentFactory,
+    EncodedSequence,
+)
 
 
 class LiquidRecurrent(AbstractLiquidRecurrent[th.Tensor]):
@@ -19,8 +23,8 @@ class LiquidRecurrent(AbstractLiquidRecurrent[th.Tensor]):
 
         self.__to_output = nn.Linear(neuron_number, output_size)
 
-    def _process_input(self, i: th.Tensor, delta_t: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
-        return i, delta_t
+    def _process_input(self, i: th.Tensor, delta_t: th.Tensor) -> EncodedSequence:
+        return EncodedSequence(i, delta_t)
 
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
         out = self.__to_output(out)

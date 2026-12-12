@@ -58,9 +58,15 @@ classDiagram
     class AbstractLiquidRecurrent~T~ {
         <<abstract>>
         forward(i: T, delta_t) Tensor
-        #_process_input(i: T, delta_t) (Tensor, Tensor)
+        #_process_input(i: T, delta_t) EncodedSequence
         #_output_processing(out) Tensor
         #_sequence_processing(outputs) Tensor
+    }
+    class EncodedSequence {
+        <<frozen dataclass>>
+        values (batch, time, features)
+        delta_t (batch, time)
+        with_trailing_token(token) EncodedSequence
     }
     class LiquidRecurrent
     class LastLiquidRecurrent
@@ -72,6 +78,7 @@ classDiagram
     class BfrbFeaturesOnlyLiquidRecurrent
     LiquidCell *-- CellModel
     AbstractLiquidRecurrent *-- LiquidCell
+    AbstractLiquidRecurrent ..> EncodedSequence
     AbstractLiquidRecurrent <|-- LiquidRecurrent
     LiquidRecurrent <|-- LastLiquidRecurrent
     LiquidRecurrent <|-- SoftmaxLiquidRecurrent
@@ -83,8 +90,9 @@ classDiagram
 ```
 
 `AbstractLiquidRecurrent.forward(i, delta_t)` encodes the input and its time steps
-(`_process_input` → `(batch, time, features)`, `(batch, time)`; an encoder that resamples time
-resamples $\Delta t$ too, a CLS step gets $\Delta t = 1$), draws $x(0)$, applies the cell once per
+(`_process_input` → `EncodedSequence`: values `(batch, time, features)`, $\Delta t$ `(batch, time)`;
+an encoder that resamples time resamples $\Delta t$ too, `with_trailing_token` appends a CLS step
+with $\Delta t = 1$), draws $x(0)$, applies the cell once per
 time step with that step's $\Delta t$, maps each state through
 `_output_processing`, then reduces the list of outputs with `_sequence_processing` (stack over
 time, last step, or attention pooling).

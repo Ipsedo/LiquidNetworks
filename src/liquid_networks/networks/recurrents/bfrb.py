@@ -3,7 +3,11 @@ from typing import Callable
 import torch as th
 from torch import nn
 
-from ..abstract_recurent import AbstractLiquidRecurrent, AbstractLiquidRecurrentFactory
+from ..abstract_recurent import (
+    AbstractLiquidRecurrent,
+    AbstractLiquidRecurrentFactory,
+    EncodedSequence,
+)
 from ..function import ActFnModule
 
 # With grids
@@ -45,9 +49,7 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[tuple[th.Tensor, th.Tensor]]):
 
         self.__cls_token = nn.Parameter(th.zeros(1, 1, ltc_input_size))
 
-    def _process_input(
-        self, i: tuple[th.Tensor, th.Tensor], delta_t: th.Tensor
-    ) -> tuple[th.Tensor, th.Tensor]:
+    def _process_input(self, i: tuple[th.Tensor, th.Tensor], delta_t: th.Tensor) -> EncodedSequence:
         grids, features = i
 
         b, t = grids.size()[:2]
@@ -56,16 +58,9 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[tuple[th.Tensor, th.Tensor]]):
             self.__grid_encoder(grids.flatten(0, 1)).flatten(1, -1), 0, (b, t)
         )
 
-        return (
-            th.cat(
-                [
-                    th.cat([encoded_grids, features], dim=-1),
-                    self.__cls_token.repeat(b, 1, 1),
-                ],
-                dim=1,
-            ),
-            th.cat([delta_t, th.ones(b, 1, device=delta_t.device)], dim=1),
-        )
+        return EncodedSequence(
+            th.cat([encoded_grids, features], dim=-1), delta_t
+        ).with_trailing_token(self.__cls_token)
 
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
         logits: th.Tensor = self.__to_output(out)
@@ -131,8 +126,8 @@ class BfrbFeaturesOnlyLiquidRecurrent(AbstractLiquidRecurrent[th.Tensor]):
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
         return out
 
-    def _process_input(self, i: th.Tensor, delta_t: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
-        return i, delta_t
+    def _process_input(self, i: th.Tensor, delta_t: th.Tensor) -> EncodedSequence:
+        return EncodedSequence(i, delta_t)
 
     def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
         stacked_output = th.stack(outputs, dim=1)
