@@ -14,6 +14,7 @@ from .losses import (
 )
 from .recurrents import (
     BfrbFeaturesOnlyLiquidRecurrentFactory,
+    BfrbInput,
     BfrbLiquidRecurrentFactory,
     BrainActivityLiquidRecurrentFactory,
     LastLiquidRecurrentFactory,

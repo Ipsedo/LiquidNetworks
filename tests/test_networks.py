@@ -2,7 +2,7 @@ import pytest
 import torch as th
 
 from liquid_networks.networks.liquid_cell import CellModel, LiquidCell
-from liquid_networks.networks.recurrents.bfrb import BfrbLiquidRecurrent
+from liquid_networks.networks.recurrents.bfrb import BfrbInput, BfrbLiquidRecurrent
 from liquid_networks.networks.recurrents.brain_activity import (
     BrainActivityLiquidRecurrent,
     CausalConvBlock,
@@ -144,7 +144,7 @@ def test_recurrent_bfrb(
     input_grids = th.randn(batch_size, time_steps, r.nb_grids, *r.grid_size)
     input_features = th.randn(batch_size, time_steps, r.nb_features)
 
-    out = r((input_grids, input_features), th.rand(batch_size, time_steps))
+    out = r(BfrbInput(input_grids, input_features), th.rand(batch_size, time_steps))
 
     assert len(out.size()) == 2
     assert out.size(0) == batch_size

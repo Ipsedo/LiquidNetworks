@@ -23,7 +23,7 @@ def _left_pad_delta_t(delta_ts: list[th.Tensor], max_len: int) -> th.Tensor:
 # With Grids
 
 
-class BfrbDataset(AbstractDataset[tuple[th.Tensor, th.Tensor]]):
+class BfrbDataset(AbstractDataset[networks.BfrbInput]):
     def __init__(self, data_path: str, normalize_grid: bool, normalize_features: bool) -> None:
         super().__init__(data_path)
 
@@ -43,7 +43,7 @@ class BfrbDataset(AbstractDataset[tuple[th.Tensor, th.Tensor]]):
     def __len__(self) -> int:
         return len(self.__idx_to_sequence_id)
 
-    def __getitem__(self, index: int) -> Sample[tuple[th.Tensor, th.Tensor]]:
+    def __getitem__(self, index: int) -> Sample[networks.BfrbInput]:
         target = th.load(join(self._data_path, f"{self.__idx_to_sequence_id[index]}_target.pth"))
 
         grids = th.load(join(self._data_path, f"{self.__idx_to_sequence_id[index]}_grids.pth")).to(
@@ -63,7 +63,11 @@ class BfrbDataset(AbstractDataset[tuple[th.Tensor, th.Tensor]]):
                 features.std(dim=0, keepdim=True) + 1e-8
             )
 
-        return Sample(input=(grids, features), delta_t=th.ones(features.size(0)), target=target)
+        return Sample(
+            input=networks.BfrbInput(grids, features),
+            delta_t=th.ones(features.size(0)),
+            target=target,
+        )
 
     @property
     def task_type(self) -> networks.TaskType:
@@ -72,11 +76,12 @@ class BfrbDataset(AbstractDataset[tuple[th.Tensor, th.Tensor]]):
     @property
     def collate_fn(
         self,
-    ) -> Callable[[list[Sample[tuple[th.Tensor, th.Tensor]]]], Batch[tuple[th.Tensor, th.Tensor]]]:
+    ) -> Callable[[list[Sample[networks.BfrbInput]]], Batch[networks.BfrbInput]]:
         def __collate(
-            samples: list[Sample[tuple[th.Tensor, th.Tensor]]],
-        ) -> Batch[tuple[th.Tensor, th.Tensor]]:
-            grids, features = zip(*(s.input for s in samples))
+            samples: list[Sample[networks.BfrbInput]],
+        ) -> Batch[networks.BfrbInput]:
+            grids = [s.input.grids for s in samples]
+            features = [s.input.features for s in samples]
 
             max_len = max(map(lambda g: g.size(0), grids))
 
@@ -91,24 +96,22 @@ class BfrbDataset(AbstractDataset[tuple[th.Tensor, th.Tensor]]):
             )
 
             return Batch(
-                input=(grids_tensor, features_tensor),
+                input=networks.BfrbInput(grids_tensor, features_tensor),
                 delta_t=_left_pad_delta_t([s.delta_t for s in samples], max_len),
                 target=th.cat([s.target for s in samples], dim=0),
             )
 
         return __collate
 
-    def _input_to_device(
-        self, data: tuple[th.Tensor, th.Tensor], device: th.device
-    ) -> tuple[th.Tensor, th.Tensor]:
-        return data[0].to(device), data[1].to(device)
+    def _input_to_device(self, data: networks.BfrbInput, device: th.device) -> networks.BfrbInput:
+        return data.to(device)
 
     def get_prediction_register(self) -> AbstractPredictionRegister:
         return NoPredictionRegister()
 
 
-class BfrbDatasetFactory(AbstractDatasetFactory[tuple[th.Tensor, th.Tensor]]):
-    def get_dataset(self, data_path: str) -> AbstractDataset[tuple[th.Tensor, th.Tensor]]:
+class BfrbDatasetFactory(AbstractDatasetFactory[networks.BfrbInput]):
+    def get_dataset(self, data_path: str) -> AbstractDataset[networks.BfrbInput]:
         return BfrbDataset(
             data_path,
             self._get_config("normalize_grid", bool, True),

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Callable
 
 import torch as th
@@ -13,7 +14,18 @@ from ..function import ActFnModule
 # With grids
 
 
-class BfrbLiquidRecurrent(AbstractLiquidRecurrent[tuple[th.Tensor, th.Tensor]]):
+@dataclass(frozen=True)
+class BfrbInput:
+    # (batch, time, 5, 8, 8)
+    grids: th.Tensor
+    # (batch, time, 12)
+    features: th.Tensor
+
+    def to(self, device: th.device) -> "BfrbInput":
+        return BfrbInput(self.grids.to(device), self.features.to(device))
+
+
+class BfrbLiquidRecurrent(AbstractLiquidRecurrent[BfrbInput]):
     def __init__(
         self,
         neuron_number: int,
@@ -49,17 +61,15 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[tuple[th.Tensor, th.Tensor]]):
 
         self.__cls_token = nn.Parameter(th.zeros(1, 1, ltc_input_size))
 
-    def _process_input(self, i: tuple[th.Tensor, th.Tensor], delta_t: th.Tensor) -> EncodedSequence:
-        grids, features = i
-
-        b, t = grids.size()[:2]
+    def _process_input(self, i: BfrbInput, delta_t: th.Tensor) -> EncodedSequence:
+        b, t = i.grids.size()[:2]
 
         encoded_grids = th.unflatten(
-            self.__grid_encoder(grids.flatten(0, 1)).flatten(1, -1), 0, (b, t)
+            self.__grid_encoder(i.grids.flatten(0, 1)).flatten(1, -1), 0, (b, t)
         )
 
         return EncodedSequence(
-            th.cat([encoded_grids, features], dim=-1), delta_t
+            th.cat([encoded_grids, i.features], dim=-1), delta_t
         ).with_trailing_token(self.__cls_token)
 
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
@@ -86,13 +96,13 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[tuple[th.Tensor, th.Tensor]]):
         return 18
 
 
-class BfrbLiquidRecurrentFactory(AbstractLiquidRecurrentFactory[tuple[th.Tensor, th.Tensor]]):
+class BfrbLiquidRecurrentFactory(AbstractLiquidRecurrentFactory[BfrbInput]):
     def get_recurrent(
         self,
         neuron_number: int,
         unfolding_steps: int,
         act_fn: Callable[[th.Tensor], th.Tensor],
-    ) -> AbstractLiquidRecurrent[tuple[th.Tensor, th.Tensor]]:
+    ) -> AbstractLiquidRecurrent[BfrbInput]:
         return BfrbLiquidRecurrent(
             neuron_number, unfolding_steps, act_fn, self._get_config("dropout", float)
         )

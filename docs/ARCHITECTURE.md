@@ -156,6 +156,8 @@ classDiagram
 `Sample` / `Batch` (`data/sample.py`, frozen pydantic) carry the input, the target and
 $\Delta t$, the time elapsed since the previous step in nominal sampling periods of the dataset
 (first step 1; padded steps 0, so the cell leaves the state unchanged on them).
+The input type `T` is a tensor, except for `bfrb`: `BfrbInput` (`networks/recurrents/bfrb.py`,
+frozen dataclass of ToF `grids` and `features`, moved by `to(device)`).
 
 | `DatasetNames` | dataset | `TaskType` | prediction export |
 |---|---|---|---|

@@ -1,4 +1,4 @@
-from .bfrb import BfrbFeaturesOnlyLiquidRecurrentFactory, BfrbLiquidRecurrentFactory
+from .bfrb import BfrbFeaturesOnlyLiquidRecurrentFactory, BfrbInput, BfrbLiquidRecurrentFactory
 from .brain_activity import BrainActivityLiquidRecurrentFactory
 from .simple import LiquidRecurrentFactory
 from .variants import (
@@ -10,6 +10,7 @@ from .variants import (
 )
 
 __all__ = [
+    "BfrbInput",
     "BfrbLiquidRecurrentFactory",
     "BfrbFeaturesOnlyLiquidRecurrentFactory",
     "BrainActivityLiquidRecurrentFactory",
