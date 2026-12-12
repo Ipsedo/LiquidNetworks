@@ -1,6 +1,7 @@
 import pytest
 import torch as th
 
+from liquid_networks.networks.abstract_recurent import EncodedSequence
 from liquid_networks.networks.liquid_cell import CellModel, LiquidCell
 from liquid_networks.networks.recurrents.bfrb import BfrbInput, BfrbLiquidRecurrent
 from liquid_networks.networks.recurrents.brain_activity import (
@@ -171,12 +172,11 @@ def test_cell_zero_delta_t_is_identity(
 def test_conv_block_preserves_elapsed_time(batch_size: int, time_steps: int) -> None:
     block = CausalConvBlock(3, 5, th.tanh)
 
-    u = th.randn(batch_size, 3, time_steps)
     delta_t = th.rand(batch_size, time_steps)
 
-    u_out, delta_t_out = block(u, delta_t)
+    out = block(EncodedSequence(th.randn(batch_size, time_steps, 3), delta_t))
 
-    assert delta_t_out.size() == (batch_size, u_out.size(2))
+    assert out.values.size(2) == 5
     # output j sits on input 2j
-    last_kept = 2 * (u_out.size(2) - 1)
-    assert th.allclose(delta_t_out.sum(dim=1), delta_t[:, : last_kept + 1].sum(dim=1))
+    last_kept = 2 * (out.values.size(1) - 1)
+    assert th.allclose(out.delta_t.sum(dim=1), delta_t[:, : last_kept + 1].sum(dim=1))

@@ -43,10 +43,12 @@ class CausalConvBlock(nn.Module):
             nn.GroupNorm(out_channels, out_channels, affine=True),
         )
 
-    def forward(self, u: th.Tensor, delta_t: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
-        # u: (batch, channels, time), delta_t: (batch, time) -> time halved (ceil)
-        paired_delta_t = th_f.pad(delta_t, (1, 0)).unfold(-1, 2, 2).sum(-1)
-        return self.__layers(u), paired_delta_t
+    def forward(self, sequence: EncodedSequence) -> EncodedSequence:
+        # conv over (batch, channels, time); delta_t paired: time halved (ceil)
+        return EncodedSequence(
+            self.__layers(sequence.values.transpose(1, 2)).transpose(1, 2),
+            th_f.pad(sequence.delta_t, (1, 0)).unfold(-1, 2, 2).sum(-1),
+        )
 
 
 class BrainActivityLiquidRecurrent(LiquidRecurrent):
@@ -74,18 +76,15 @@ class BrainActivityLiquidRecurrent(LiquidRecurrent):
             output_size,
         )
 
-        self.__conv_blocks = nn.ModuleList(
-            CausalConvBlock(c_i, c_o, self._activation_function) for c_i, c_o in channels
+        self.__conv_blocks = nn.Sequential(
+            *[CausalConvBlock(c_i, c_o, self._activation_function) for c_i, c_o in channels]
         )
 
         self.__cls_token = nn.Parameter(th.randn(1, 1, channels[-1][1]))
 
     def _process_input(self, i: th.Tensor, delta_t: th.Tensor) -> EncodedSequence:
-        u = i.transpose(1, 2)
-        for block in self.__conv_blocks:
-            u, delta_t = block(u, delta_t)
-
-        return EncodedSequence(u.transpose(1, 2), delta_t).with_trailing_token(self.__cls_token)
+        encoded: EncodedSequence = self.__conv_blocks(EncodedSequence(i, delta_t))
+        return encoded.with_trailing_token(self.__cls_token)
 
     def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
         return outputs[-1]
