@@ -1,6 +1,6 @@
 [project]
 name = "liquid-networks"
-version = "1.1.0"
+version = "1.1.1"
 description = "Liquid time-constant networks implementation with PyTorch."
 readme = "README.md"
 authors = [
