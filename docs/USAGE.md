@@ -16,6 +16,42 @@ From source:
 uv sync
 ```
 
+## Python API
+
+A task head is a plain `nn.Module`; train and infer it with your own loop:
+
+```python
+import torch as th
+from torch.nn import functional as th_f
+
+from liquid_networks.networks.recurrents.simple import LiquidRecurrent
+
+model = LiquidRecurrent(
+    neuron_number=32,
+    input_size=3,
+    unfolding_steps=6,
+    activation_function=th.tanh,
+    output_size=1,
+)
+optim = th.optim.Adam(model.parameters(), lr=1e-2)
+
+x = th.randn(16, 50, 3)  # (batch, time, input_size)
+y = x.sum(dim=2, keepdim=True)  # (batch, time, output_size)
+delta_t = th.ones(16, 50)  # (batch, time)
+
+# train
+for _ in range(100):
+    loss = th_f.mse_loss(model(x, delta_t), y)
+    optim.zero_grad()
+    loss.backward()
+    optim.step()
+
+# inference
+model.eval()
+with th.no_grad():
+    pred = model(x, delta_t)  # (batch, time, output_size)
+```
+
 ## Tracking
 
 Runs are logged to MLflow; point the client to the server before `train` or `predict`:
