@@ -35,7 +35,8 @@ flowchart TD
 | `networks/recurrents` | task heads: `simple`, `variants`, `brain_activity`, `bfrb` |
 | `networks/losses` | losses per task, reduction `sum` or `batchmean` |
 | `networks/task_metrics` | `AbstractTaskMetric` accumulators: `ClassificationMetric`, `SoftClassificationMetric`, `RegressionMetric` |
-| `networks/__init__` | `TaskType`, `ActivationFunction`, registries `get_model_constructor`, `get_loss_function`, `get_task_metric`, `get_activation_fn` |
+| `networks/tasks` | `TaskType`, `AbstractTaskFactory` (recurrent, loss, task metric of a task type), registry `get_task_factory` |
+| `networks/__init__` | `ActivationFunction`, registry `get_activation_fn`; re-exports `TaskType`, `AbstractTaskFactory`, `get_task_factory` |
 | `data/abstract_dataset` | `AbstractDataset[T]`, `AbstractDatasetFactory[T]` |
 | `data/datasets` | `household_power`, `motion_sense`, `brain_activity`, `bfrb` |
 | `data/prediction_register` | `AbstractPredictionRegister`, `NoPredictionRegister` |
@@ -100,6 +101,37 @@ time, last step, or attention pooling).
 Each concrete recurrent has a factory (`*LiquidRecurrentFactory`) that reads its `-mp` keys and
 builds it from `neuron_number`, `unfolding_steps` and the activation.
 
+A task type is an abstract factory of three related products: the recurrent, the loss and the task
+metric. `get_task_factory(task_type)` returns its `*TaskFactory`, built from the `-mp`
+configuration by `ModelOptions.get_task_factory`; each one is a `ComposedTaskFactory` given its
+recurrent factory, its loss and its metric type.
+
+```mermaid
+classDiagram
+    class BaseFactory
+    class AbstractTaskFactory {
+        <<abstract>>
+        get_recurrent(neuron_number, unfolding_steps, act_fn) AbstractLiquidRecurrent
+        get_loss_function() LossFunctionType
+        get_task_metric() AbstractTaskMetric
+    }
+    class ComposedTaskFactory
+    class RegressionTaskFactory
+    class BfrbTaskFactory
+    class AbstractLiquidRecurrentFactory~T~ {
+        <<abstract>>
+        get_recurrent(neuron_number, unfolding_steps, act_fn) AbstractLiquidRecurrent~T~
+    }
+    BaseFactory <|-- AbstractTaskFactory
+    BaseFactory <|-- AbstractLiquidRecurrentFactory
+    AbstractTaskFactory <|-- ComposedTaskFactory
+    ComposedTaskFactory <|-- RegressionTaskFactory
+    ComposedTaskFactory <|-- BfrbTaskFactory
+    ComposedTaskFactory *-- AbstractLiquidRecurrentFactory
+```
+
+Legend: `<|--` inherits, `*--` owns. One `*TaskFactory` per row of the table below (two shown).
+
 | `TaskType` | recurrent | loss | output |
 |---|---|---|---|
 | `regression` | `LiquidRecurrent` | `mse_loss_time_series` | `(B, T, out)` |
@@ -107,7 +139,7 @@ builds it from `neuron_number`, `unfolding_steps` and the activation.
 | `classification` | `LiquidRecurrent` | `cross_entropy_time_series` | `(B, T, classes)` logits |
 | `multi_labels` | `SigmoidLiquidRecurrent` | `mse_loss_time_series` | `(B, T, labels)` |
 | `last_classification` | `LastLiquidRecurrent` | `cross_entropy` | `(B, classes)` logits |
-| `brain_activity` | `BrainActivityLiquidRecurrent` | `cross_entropy` | `(B, 6)` logits |
+| `brain_activity` | `BrainActivityLiquidRecurrent` | `kl_div` | `(B, 6)` logits |
 | `bfrb` | `BfrbLiquidRecurrent` | `cross_entropy` | `(B, 18)` logits |
 | `bfrb_features` | `BfrbFeaturesOnlyLiquidRecurrent` | `cross_entropy` | `(B, 18)` logits |
 
@@ -200,5 +232,5 @@ sequenceDiagram
 `model_predict_on_dataset` over the dataset, writes the prediction export of the dataset's
 register into `output_folder`, and logs `eval_loss` and `eval_<task metric>` to MLflow under its
 own `run_name`. Each evaluation feeds every batch to a fresh `AbstractTaskMetric` of the task
-type (`ModelOptions.get_task_metric`), which accumulates its statistics and returns them in
+type (`AbstractTaskFactory.get_task_metric`), which accumulates its statistics and returns them in
 `Evaluation.task`.

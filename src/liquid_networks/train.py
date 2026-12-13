@@ -50,7 +50,8 @@ def train_main(model_options: ModelOptions, train_options: TrainOptions) -> None
         ltc = model_options.get_model()
         optim = th.optim.Adam(ltc.parameters(), lr=train_options.learning_rate)
 
-        loss_fn = model_options.get_loss_function()
+        task_factory = model_options.get_task_factory()
+        loss_fn = task_factory.get_loss_function()
 
         ltc.to(device=device)
 
@@ -122,7 +123,7 @@ def train_main(model_options: ModelOptions, train_options: TrainOptions) -> None
                         train_options.batch_size,
                         device,
                         loss_fn,
-                        model_options.get_task_metric(),
+                        task_factory.get_task_metric(),
                         train_options.workers,
                         partial(__callback, desc=tqdm_bar.desc),
                     )

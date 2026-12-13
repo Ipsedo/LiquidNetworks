@@ -92,7 +92,8 @@ def predict_main(model_options: ModelOptions, eval_options: EvalOptions) -> None
         assert dataset.task_type == model_options.task_type
 
         ltc = model_options.get_model()
-        loss_fn = model_options.get_loss_function()
+        task_factory = model_options.get_task_factory()
+        loss_fn = task_factory.get_loss_function()
 
         ltc.to(device=device)
         ltc.load_state_dict(th.load(eval_options.model_path, map_location=device))
@@ -111,7 +112,7 @@ def predict_main(model_options: ModelOptions, eval_options: EvalOptions) -> None
             eval_options.batch_size,
             device,
             loss_fn,
-            model_options.get_task_metric(),
+            task_factory.get_task_metric(),
             eval_options.workers,
             _callback,
             eval_options.output_folder,

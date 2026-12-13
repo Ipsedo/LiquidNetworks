@@ -2,7 +2,7 @@ import pytest
 import torch as th
 from torch.nn import functional as th_f
 
-from liquid_networks.networks import TaskType, get_task_metric
+from liquid_networks.networks import TaskType, get_task_factory
 from liquid_networks.networks.task_metrics import (
     AbstractTaskMetric,
     ClassificationMetric,
@@ -24,7 +24,8 @@ def _results(
 
 @pytest.mark.parametrize("task_type", list(TaskType))
 def test_registry_fresh_instance(task_type: TaskType) -> None:
-    assert get_task_metric(task_type) is not get_task_metric(task_type)
+    task_factory = get_task_factory(task_type)({})
+    assert task_factory.get_task_metric() is not task_factory.get_task_metric()
 
 
 @pytest.mark.parametrize("batch_size", [3, 8])

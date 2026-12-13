@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Callable
 
 import torch as th
 from pydantic import BaseModel
@@ -7,15 +6,12 @@ from pydantic import BaseModel
 from .data import AbstractDataset, DatasetNames, get_dataset_constructor
 from .networks import (
     AbstractLiquidRecurrent,
+    AbstractTaskFactory,
     ActivationFunction,
     TaskType,
     get_activation_fn,
-    get_loss_function,
-    get_model_constructor,
-    get_task_metric,
+    get_task_factory,
 )
-from .networks.losses import ReductionType
-from .networks.task_metrics import AbstractTaskMetric
 
 
 class ModelOptions(BaseModel):
@@ -27,19 +23,14 @@ class ModelOptions(BaseModel):
     cuda: bool
 
     def get_model(self) -> AbstractLiquidRecurrent:
-        return get_model_constructor(self.task_type)(self.model_parameters).get_recurrent(
+        return self.get_task_factory().get_recurrent(
             self.neuron_number,
             self.unfolding_steps,
             get_activation_fn(self.activation_function),
         )
 
-    def get_loss_function(
-        self,
-    ) -> Callable[[th.Tensor, th.Tensor, ReductionType], th.Tensor]:
-        return get_loss_function(self.task_type)
-
-    def get_task_metric(self) -> AbstractTaskMetric:
-        return get_task_metric(self.task_type)
+    def get_task_factory(self) -> AbstractTaskFactory:
+        return get_task_factory(self.task_type)(self.model_parameters)
 
     def get_device(self) -> th.device:
         if self.cuda:

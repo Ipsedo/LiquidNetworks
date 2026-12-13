@@ -1,7 +1,7 @@
 import pytest
 import torch as th
 
-from liquid_networks.networks import TaskType, get_loss_function
+from liquid_networks.networks import TaskType, get_task_factory
 from liquid_networks.networks.losses import kl_div
 from liquid_networks.networks.task_metrics import SoftClassificationMetric
 
@@ -33,7 +33,8 @@ def test_brain_activity_loss_soft_targets(batch_size: int) -> None:
     outputs = th.randn(batch_size, 6, requires_grad=True)
     targets = th.softmax(th.randn(batch_size, 6), dim=-1)
 
-    get_loss_function(TaskType.BRAIN_ACTIVITY)(outputs, targets, "sum").backward()
+    loss_fn = get_task_factory(TaskType.BRAIN_ACTIVITY)({}).get_loss_function()
+    loss_fn(outputs, targets, "sum").backward()
 
     assert outputs.grad is not None
     assert th.allclose(outputs.grad, th.softmax(outputs.detach(), dim=-1) - targets, atol=1e-6)
