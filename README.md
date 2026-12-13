@@ -65,6 +65,44 @@ PyPI, call `liquidnetworks …` directly.
 
 ## Quick start
 
+### Python
+
+A task head is a plain `nn.Module`; train and infer it with your own loop:
+
+```python
+import torch as th
+from torch.nn import functional as th_f
+
+from liquid_networks.networks.recurrents.simple import LiquidRecurrent
+
+model = LiquidRecurrent(
+    neuron_number=32,
+    input_size=3,
+    unfolding_steps=6,
+    activation_function=th.tanh,
+    output_size=1,
+)
+optim = th.optim.Adam(model.parameters(), lr=1e-2)
+
+x = th.randn(16, 50, 3)  # (batch, time, input_size)
+y = x.sum(dim=2, keepdim=True)  # (batch, time, output_size)
+delta_t = th.ones(16, 50)  # (batch, time)
+
+# train
+for _ in range(100):
+    loss = th_f.mse_loss(model(x, delta_t), y)
+    optim.zero_grad()
+    loss.backward()
+    optim.step()
+
+# inference
+model.eval()
+with th.no_grad():
+    pred = model(x, delta_t)  # (batch, time, output_size)
+```
+
+### Command line
+
 Point MLflow to a tracking server:
 
 ```bash
@@ -105,15 +143,15 @@ uv run liquidnetworks --help
 | `brain_activity` | soft-label EEG classification | [Kaggle HMS — Harmful Brain Activity Classification](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification) |
 | `bfrb`, `bfrb_features` | gesture classification | [Kaggle CMI — Detect Behavior with Sensor Data](https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data) |
 
-The notebooks in [`notebooks/`](notebooks) prepare the brain activity and BFRB folders. Expected
-layouts and per-dataset parameters are listed in [`docs/USAGE.md`](docs/USAGE.md).
+The notebooks in [`notebooks/`](https://github.com/Ipsedo/LiquidNetworks/tree/master/notebooks) prepare the brain activity and BFRB folders. Expected
+layouts and per-dataset parameters are listed in [`docs/USAGE.md`](https://github.com/Ipsedo/LiquidNetworks/blob/master/docs/USAGE.md).
 
 ## Documentation
 
 | document | content |
 |---|---|
-| [`docs/USAGE.md`](docs/USAGE.md) | every CLI option and default, model / dataset parameters, data layouts, logged metrics |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | module graph, class diagrams, training and prediction flows |
+| [`docs/USAGE.md`](https://github.com/Ipsedo/LiquidNetworks/blob/master/docs/USAGE.md) | every CLI option and default, model / dataset parameters, data layouts, logged metrics |
+| [`docs/ARCHITECTURE.md`](https://github.com/Ipsedo/LiquidNetworks/blob/master/docs/ARCHITECTURE.md) | module graph, class diagrams, training and prediction flows |
 
 ## Development
 
