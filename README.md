@@ -37,13 +37,31 @@ time.
 
 ## Installation
 
-Requires Python ≥ 3.14 and [uv](https://docs.astral.sh/uv/).
+Requires Python ≥ 3.14.
+
+From [PyPI](https://pypi.org/project/liquid-networks/), with pip:
+
+```bash
+pip install liquid-networks
+```
+
+or with [uv](https://docs.astral.sh/uv/), as a project dependency or as a standalone CLI:
+
+```bash
+uv add liquid-networks
+uv tool install liquid-networks
+```
+
+From source:
 
 ```bash
 git clone https://github.com/Ipsedo/LiquidNetworks.git
 cd LiquidNetworks
 uv sync
 ```
+
+The commands below run from a source checkout (`uv run liquidnetworks …`); once installed from
+PyPI, call `liquidnetworks …` directly.
 
 ## Quick start
 

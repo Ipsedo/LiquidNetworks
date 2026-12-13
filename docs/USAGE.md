@@ -2,6 +2,16 @@
 
 ## Install
 
+From PyPI:
+
+```shell
+pip install liquid-networks
+uv add liquid-networks
+uv tool install liquid-networks
+```
+
+From source:
+
 ```shell
 uv sync
 ```
