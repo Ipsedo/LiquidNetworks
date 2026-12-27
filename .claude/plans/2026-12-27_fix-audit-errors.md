@@ -2,11 +2,10 @@
 
 ## Status
 
-`validated`, 2026-12-27, except the open piece below: put it to the developer before coding
-`household_power`; every other step is independent of it. To execute in a later session (developer's choice). Developer: « corrige les 7 erreurs, le --seed pour le predict,
+`in progress`, 2026-12-27; every piece is validated. Developer: « corrige les 7 erreurs, le --seed pour le predict,
 lehousehold_power pas normalisé et le groupnorm dans le causalconvblock. Ensuite : les typing.Type
 en type, les alias de types, les guillemets inutiles, les modernisation facultatives (toutes), et
-créé un groupe spécial pour les dépendances pas utilisée par src/ ». Not decided: see Open pieces.
+créé un groupe spécial pour les dépendances pas utilisée par src/ ». Nothing left undecided.
 
 ## Why
 
@@ -29,7 +28,7 @@ Measured on `ded5bbb` with synthetic tensors (no run, no checkpoint involved):
 
 ```mermaid
 flowchart LR
-    TR["train set"] -->|"fit before step 0"| ST["standardization (interface open)"]:::new
+    K["constants of the UCI file"]:::new --> ST["HouseholdPowerDataset standardizes its inputs"]:::new
     I["household input"] --> ST --> LTC["LiquidCell (unchanged)"]
     CB["CausalConvBlock: LayerNorm(C) per step"]:::new --> LTC
     GE["grid encoder: GroupNorm(1, C)"]:::new --> LTC
@@ -39,8 +38,18 @@ flowchart LR
 
 Legend: purple = new or changed; arrows = data flow.
 
-- Standardisation: $\hat x_c = (x_c - \mu_c) / (\sigma_c + 10^{-8})$, $\mu_c, \sigma_c$ over every
-  step of the train set, stored as buffers, no gradient; target stays in kW.
+- Standardisation: $\hat x_c = (x_c - \mu_c) / \sigma_c$, $\mu_c, \sigma_c$ private constants of
+  `data/datasets/household_power.py`, population statistics of the full UCI file over the rows with a
+  known target (2 049 280 rows); target stays in kW. The validation period is therefore part of them.
+
+  | column | mean | std |
+  |---|---|---|
+  | Global_reactive_power | 0.123714 | 0.112722 |
+  | Voltage | 240.839858 | 3.239986 |
+  | Global_intensity | 4.627759 | 4.444395 |
+  | Sub_metering_1 | 1.121923 | 6.153030 |
+  | Sub_metering_2 | 1.298520 | 5.822025 |
+  | Sub_metering_3 | 6.458447 | 8.437152 |
 - Attention: $w_t = \Delta t_t e^{s_t} / \sum_k \Delta t_k e^{s_k}$, $h_t$ the state, $s_t$ its score.
 - Signatures:
   - `AbstractLiquidRecurrent._sequence_processing(self, outputs: list[th.Tensor], delta_t: th.Tensor) -> th.Tensor`
@@ -49,7 +58,8 @@ Legend: purple = new or changed; arrows = data flow.
     base of every dataset factory but motion_sense.
 
 No tactical training. Relation to the paper: cell and solver untouched, encoders and heads are this
-repo's own. Checkpoints of `positive_regression`, `bfrb` and `brain_activity` do not load any more.
+repo's own. Checkpoints of `bfrb` and `brain_activity` do not load any more; those of
+`household_power` load but were trained on raw inputs: evaluate them with the code of their run.
 
 ## Validated pieces (developer, 2026-12-27, by question)
 
@@ -57,26 +67,20 @@ repo's own. Checkpoints of `positive_regression`, `bfrb` and `brain_activity` do
 - `CausalConvBlock`: `nn.LayerNorm(out_channels)` per time step, after the transpose.
 - Attention: weights × $\Delta t$, `_sequence_processing` receives `delta_t`.
 - `motion_sense`: split in the factory; `load_train` key removed; valid and `predict` read held-out.
-- `household_power`: statistics of the train set, stored in the checkpoint.
+- `household_power`: constants in the dataset (developer: « on peut pas juste mettre des constante »),
+  computed on the full UCI file. Replaces the statistics of the train set stored in the checkpoint and
+  every model-side design. `fit_input` stays **refused** (« c'est arhci crado »).
 
 ## Open pieces
 
-- G1/G3: how the model receives the train statistics of `household_power` (scope: `positive_regression`
-  head only). **Refused** (developer, 2026-12-27: « ouai là c'est arhci crado ») :
-  `AbstractLiquidRecurrent.fit_input(self, inputs: Iterable[T]) -> None`, no-op by default, called by
-  `train_main` before step 0. The alternative shown with it, cumulative
-  `BatchNorm1d(affine=False, momentum=None)`, was not chosen either. Never re-propose `fit_input`.
-  Candidate, neither shown nor validated: an immutable standardizer module built from the train set and
-  injected by constructor into a wrapper that composes it with an unchanged recurrent (I2, no method
-  on the base class); `predict` restores its buffers from the checkpoint. Work out its exact
-  signatures through `design-gate`, with at least one other design, then ask.
+None.
 
 ## Steps
 
-1. Networks: norms, attention (`networks/`); standardizer once its open piece is answered. Tests: grids change the output; padding
-   does not change `bfrb_features`; no past output moves with the future; standardizer.
-2. Data: module-level collates, factory split (`data/`, `options.py`). Tests: workers = 2; motion_sense
-   sets disjoint in trials.
+1. Networks: norms, attention (`networks/`). Tests: grids change the output; padding does not change
+   `bfrb_features`; no past output moves with the future.
+2. Data: module-level collates, factory split, `household_power` constants (`data/`, `options.py`). Tests:
+   workers = 2; motion_sense sets disjoint in trials; standardized household inputs, raw target.
 3. Loop: final checkpoint (`saver.py`, `train.py`), `EvalOptions.seed` (`options.py`, `predict.py`,
    `__main__.py`). Tests: last step saved once; two seeded predicts equal.
 4. Notebook `read_bfrb_data.ipynb`: numeric sort, no int cast of acc / rot / thm.
