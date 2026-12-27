@@ -1,5 +1,6 @@
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
+from typing import override
 
 import torch as th
 from torch import nn
@@ -21,7 +22,7 @@ class BfrbInput:
     # (batch, time, 12)
     features: th.Tensor
 
-    def to(self, device: th.device) -> "BfrbInput":
+    def to(self, device: th.device) -> BfrbInput:
         return BfrbInput(self.grids.to(device), self.features.to(device))
 
 
@@ -48,7 +49,7 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[BfrbInput]):
                 nn.Sequential(
                     nn.Conv2d(c_i, c_o, kernel_size=3, stride=2, padding=1),
                     ActFnModule(self._activation_function),
-                    nn.GroupNorm(c_o, c_o, affine=True),
+                    nn.GroupNorm(1, c_o, affine=True),
                 )
                 for c_i, c_o in channels
             ]
@@ -61,6 +62,7 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[BfrbInput]):
 
         self.__cls_token = nn.Parameter(th.zeros(1, 1, ltc_input_size))
 
+    @override
     def _process_input(self, i: BfrbInput, delta_t: th.Tensor) -> EncodedSequence:
         b, t = i.grids.size()[:2]
 
@@ -72,11 +74,13 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[BfrbInput]):
             th.cat([encoded_grids, i.features], dim=-1), delta_t
         ).with_trailing_token(self.__cls_token)
 
+    @override
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
         logits: th.Tensor = self.__to_output(out)
         return logits
 
-    def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
+    @override
+    def _sequence_processing(self, outputs: list[th.Tensor], delta_t: th.Tensor) -> th.Tensor:
         return outputs[-1]
 
     @property
@@ -97,6 +101,7 @@ class BfrbLiquidRecurrent(AbstractLiquidRecurrent[BfrbInput]):
 
 
 class BfrbLiquidRecurrentFactory(AbstractLiquidRecurrentFactory[BfrbInput]):
+    @override
     def get_recurrent(
         self,
         neuron_number: int,
@@ -131,18 +136,26 @@ class BfrbFeaturesOnlyLiquidRecurrent(AbstractLiquidRecurrent[th.Tensor]):
             nn.Linear(neuron_number, self.output_size),
         )
 
-        self.__attention_pooling = nn.Sequential(nn.Linear(neuron_number, 1), nn.Softmax(dim=1))
+        self.__attention_score = nn.Linear(neuron_number, 1)
 
+    @override
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
         return out
 
+    @override
     def _process_input(self, i: th.Tensor, delta_t: th.Tensor) -> EncodedSequence:
         return EncodedSequence(i, delta_t)
 
-    def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
+    @override
+    def _sequence_processing(self, outputs: list[th.Tensor], delta_t: th.Tensor) -> th.Tensor:
         stacked_output = th.stack(outputs, dim=1)
 
-        pooled_output = th.sum(stacked_output * self.__attention_pooling(stacked_output), dim=1)
+        # softmax weighted by delta_t: a step with delta_t = 0 weighs 0
+        weights = th.softmax(
+            self.__attention_score(stacked_output) + delta_t.log().unsqueeze(-1), dim=1
+        )
+
+        pooled_output = th.sum(stacked_output * weights, dim=1)
 
         logits: th.Tensor = self.__to_output(pooled_output)
         return logits
@@ -157,6 +170,7 @@ class BfrbFeaturesOnlyLiquidRecurrent(AbstractLiquidRecurrent[th.Tensor]):
 
 
 class BfrbFeaturesOnlyLiquidRecurrentFactory(AbstractLiquidRecurrentFactory[th.Tensor]):
+    @override
     def get_recurrent(
         self,
         neuron_number: int,

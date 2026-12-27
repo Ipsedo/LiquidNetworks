@@ -23,3 +23,9 @@ did, nothing more.
 | 2026-12-11 | task metrics as `AbstractTaskMetric` accumulators per `TaskType`, returned in `Evaluation` | validated | classification: accuracy, macro-F1, per-class recall; `brain_activity`: mean KL + accuracy; regression and `multi_labels`: MSE, MAE, $R^2$; logged `eval_*` by `predict`, `valid_*` by `train` |
 | 2026-12-11 | `brain_activity` loss: $KL(q \,\|\, \operatorname{softmax} z)$ on logits | validated | replaces `cross_entropy`, whose 1-D target assert (2025-08-28) rejected the `(B, 6)` soft targets; same gradient as soft cross-entropy, value equals the task metric `kl_div` |
 | 2026-12-12 | per-step $\Delta t$ from the data, passed to `forward(i, delta_t)` | validated | unit = nominal sampling period of the dataset; timestamps when available (`household_power`), else 1; first step 1; padding 0; strided conv sums $\Delta t$ per stride window; CLS step 1; items and batches as pydantic `Sample` / `Batch`; `--delta-t` removed |
+| 2026-12-27 | `household_power` inputs standardized with constants in the dataset | validated | mean and std of the full UCI file; target in kW |
+| 2026-12-27 | `fit_input` on `AbstractLiquidRecurrent` (model fitted on the train inputs before step 0) | refused | judged unclean; the model stays unaware of input statistics |
+| 2026-12-27 | `GroupNorm(1, C)` in the `bfrb` grid encoder; `LayerNorm(C)` per time step in `CausalConvBlock` | validated | one group per channel erased the $1 \times 1$ map and leaked the future |
+| 2026-12-27 | attention pooling weights multiplied by $\Delta t$; `_sequence_processing` receives `delta_t` | validated | padding weighs 0 |
+| 2026-12-27 | train / held-out split owned by the dataset factory | validated | `get_train_dataset`, `get_held_out_dataset`; `load_train` removed; `predict` reads held-out data |
+| 2026-12-27 | dependencies unused by `src/` in the group `notebooks` | validated | jupyter, torchaudio |

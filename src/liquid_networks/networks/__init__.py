@@ -1,5 +1,6 @@
+from collections.abc import Callable
 from enum import StrEnum
-from typing import Callable, Final
+from typing import Final
 
 import torch as th
 from torch.nn import functional as th_f

@@ -54,9 +54,9 @@ table, dataset, split, metric definition and value it relies on.
   gelu: $m \approx 0.17$), and has no positive lower bound with leaky_relu.
 - **Time unit**: $\Delta t$, hence $\tau$, is in nominal sampling periods of each dataset, not
   seconds; $\tau$ learned on one dataset is not comparable in seconds to $\tau$ on another.
-- **Random initial state at evaluation**: two `predict` runs on the same checkpoint and data give
-  different predictions; an evaluation verdict states its spread over repeated passes or fixes
-  the seed.
+- **Random initial state at evaluation**: $x(0)$ is drawn at evaluation too; `predict` fixes the
+  seed (`--seed`), so two runs with the same seed, batch size and data agree and two seeds differ. An
+  evaluation verdict states its spread over several seeds.
 - **$\tau$ floor** $10^{-3}$: a positivity reparametrisation plus an epsilon (`softplus for tau +
   eps`); the epsilon is a floor in the sense of M6 — recorded here, not to be extended.
 - **Per-neuron dense $f$** instead of the authors' reference code (`ncps` `LTCCell`), which uses
@@ -66,4 +66,9 @@ table, dataset, split, metric definition and value it relies on.
 - **Encoders and heads** (`networks/recurrents/`) are this repo's: causal CNN + learned CLS token
   (brain_activity), 2-D CNN on ToF grids + CLS token (bfrb), attention pooling over
   time (bfrb_features), linear readout with identity /
-  softmax / sigmoid / softplus (variants). None comes from the paper.
+  softmax / sigmoid / softplus (variants). None comes from the paper. Attention pooling:
+  $w_t = \Delta t_t e^{s_t} / \sum_k \Delta t_k e^{s_k}$, $s_t$ the score of state $t$ (padded steps
+  weigh 0). Norms: `LayerNorm` per time step in the causal CNN (causality holds), `GroupNorm(1, C)`
+  on each grid ($1 \times 1$ last map: one group per channel would output 0).
+- **Input standardisation** (`household_power`): $\hat x_c = (x_c - \mu_c) / \sigma_c$, constants
+  computed on the full UCI file, validation period included.

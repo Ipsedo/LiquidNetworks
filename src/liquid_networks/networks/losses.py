@@ -1,11 +1,12 @@
-from typing import Callable, Literal
+from collections.abc import Callable
+from typing import Literal
 
 import torch as th
 from torch.nn import functional as th_f
 
-ReductionType = Literal["sum", "batchmean"]
+type ReductionType = Literal["sum", "batchmean"]
 
-LossFunctionType = Callable[[th.Tensor, th.Tensor, ReductionType], th.Tensor]
+type LossFunctionType = Callable[[th.Tensor, th.Tensor, ReductionType], th.Tensor]
 
 
 def _reduce(out: th.Tensor, reduction: ReductionType) -> th.Tensor:

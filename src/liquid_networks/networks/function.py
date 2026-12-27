@@ -1,4 +1,5 @@
-from typing import Callable
+from collections.abc import Callable
+from typing import override
 
 import torch as th
 from torch import nn
@@ -9,5 +10,6 @@ class ActFnModule(nn.Module):
         super().__init__()
         self.__activation = activation
 
+    @override
     def forward(self, x: th.Tensor) -> th.Tensor:
         return self.__activation(x)

@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Callable
+from collections.abc import Callable
+from typing import override
 
 import torch as th
 from torch.utils.data import Dataset, default_collate
@@ -30,6 +31,7 @@ class AbstractDataset[T](ABC, Dataset):
         pass
 
     @abstractmethod
+    @override
     def __getitem__(self, index: int) -> Sample[T]:
         pass
 
@@ -66,5 +68,24 @@ class AbstractDataset[T](ABC, Dataset):
 
 class AbstractDatasetFactory[T](BaseFactory, ABC):
     @abstractmethod
+    def get_train_dataset(self, data_path: str) -> AbstractDataset[T]:
+        pass
+
+    @abstractmethod
+    def get_held_out_dataset(self, data_path: str) -> AbstractDataset[T]:
+        pass
+
+
+# train and held-out data live under two paths
+class PathSplitDatasetFactory[T](AbstractDatasetFactory[T], ABC):
+    @abstractmethod
     def get_dataset(self, data_path: str) -> AbstractDataset[T]:
         pass
+
+    @override
+    def get_train_dataset(self, data_path: str) -> AbstractDataset[T]:
+        return self.get_dataset(data_path)
+
+    @override
+    def get_held_out_dataset(self, data_path: str) -> AbstractDataset[T]:
+        return self.get_dataset(data_path)

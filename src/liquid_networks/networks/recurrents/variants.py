@@ -1,3 +1,5 @@
+from typing import override
+
 import torch as th
 from torch.nn import functional as th_f
 
@@ -6,7 +8,8 @@ from .simple import BaseLiquidRecurrentFactory, LiquidRecurrent
 
 # Last time steps
 class LastLiquidRecurrent(LiquidRecurrent):
-    def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
+    @override
+    def _sequence_processing(self, outputs: list[th.Tensor], delta_t: th.Tensor) -> th.Tensor:
         return outputs[-1]
 
 
@@ -17,6 +20,7 @@ class LastLiquidRecurrentFactory(BaseLiquidRecurrentFactory[LastLiquidRecurrent]
 
 # softmax output
 class SoftmaxLiquidRecurrent(LiquidRecurrent):
+    @override
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
         return th_f.softmax(super()._output_processing(out), -1)
 
@@ -28,7 +32,8 @@ class SoftmaxLiquidRecurrentFactory(BaseLiquidRecurrentFactory[SoftmaxLiquidRecu
 
 # softmax output last time step
 class LastSoftmaxLiquidRecurrent(SoftmaxLiquidRecurrent):
-    def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
+    @override
+    def _sequence_processing(self, outputs: list[th.Tensor], delta_t: th.Tensor) -> th.Tensor:
         return outputs[-1]
 
 
@@ -39,6 +44,7 @@ class LastSoftmaxLiquidRecurrentFactory(BaseLiquidRecurrentFactory[LastSoftmaxLi
 
 # sigmoid
 class SigmoidLiquidRecurrent(LiquidRecurrent):
+    @override
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
         return th_f.sigmoid(super()._output_processing(out))
 
@@ -50,6 +56,7 @@ class SigmoidLiquidRecurrentFactory(BaseLiquidRecurrentFactory[SigmoidLiquidRecu
 
 # softplus
 class SoftplusLiquidRecurrent(LiquidRecurrent):
+    @override
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
         # pylint: disable=not-callable
         return th_f.softplus(super()._output_processing(out))

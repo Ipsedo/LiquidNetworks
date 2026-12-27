@@ -1,9 +1,9 @@
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 from statistics import mean
-from typing import Callable
+from typing import override
 
-import numpy as np
 import torch as th
 from torch import nn
 
@@ -27,7 +27,7 @@ class EncodedSequence:
             self.values.size()[:2] == self.delta_t.size()
         ), "Encoded delta_t needs to match the (Batch, Time) dimensions of the values"
 
-    def with_trailing_token(self, token: th.Tensor) -> "EncodedSequence":
+    def with_trailing_token(self, token: th.Tensor) -> EncodedSequence:
         # token: (1, 1, features), appended with delta_t = 1
         b = self.values.size(0)
         return EncodedSequence(
@@ -70,9 +70,11 @@ class AbstractLiquidRecurrent[T](ABC, nn.Module):
         pass
 
     @abstractmethod
-    def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
+    def _sequence_processing(self, outputs: list[th.Tensor], delta_t: th.Tensor) -> th.Tensor:
+        # delta_t: (batch, time), one step per output
         pass
 
+    @override
     def forward(self, i: T, delta_t: th.Tensor) -> th.Tensor:
         # delta_t: (batch, time), nominal sampling periods
         encoded = self._process_input(i, delta_t)
@@ -84,10 +86,10 @@ class AbstractLiquidRecurrent[T](ABC, nn.Module):
             x_t = self.__cell(x_t, encoded.values[:, t, :], encoded.delta_t[:, t])
             results.append(self._output_processing(x_t))
 
-        return self._sequence_processing(results)
+        return self._sequence_processing(results, encoded.delta_t)
 
     def count_parameters(self) -> int:
-        return sum(int(np.prod(p.size())) for p in self.parameters() if p.requires_grad)
+        return sum(p.numel() for p in self.parameters() if p.requires_grad)
 
     def grad_norm(self) -> float:
         return mean(float(p.grad.norm().item()) for p in self.parameters() if p.grad is not None)

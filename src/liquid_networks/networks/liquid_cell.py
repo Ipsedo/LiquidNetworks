@@ -1,4 +1,5 @@
-from typing import Callable
+from collections.abc import Callable
+from typing import override
 
 import torch as th
 from torch import nn
@@ -28,6 +29,7 @@ class CellModel(nn.Module):
         __init_weights(self.weight)
         __init_weights(self.recurrent_weight)
 
+    @override
     def forward(self, x_t: th.Tensor, input_t: th.Tensor) -> th.Tensor:
         # x_t: (batch, input_size)
         return self.__activation_function(
@@ -73,6 +75,7 @@ class LiquidCell(nn.Module):
         # pylint: disable=not-callable
         return th_f.softplus(self.__raw_tau) + 1e-3
 
+    @override
     def forward(self, x_t: th.Tensor, input_t: th.Tensor, delta_t: th.Tensor) -> th.Tensor:
         # delta_t: (batch,), nominal sampling periods
         x_t_next = x_t

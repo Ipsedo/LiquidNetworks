@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from typing import override
 
 import torch as th
 from torch.nn import functional as th_f
@@ -19,6 +20,7 @@ class ClassificationMetric(AbstractTaskMetric):
         # (C, C), rows = true class, columns = predicted class
         self.__confusion = th.zeros(0, 0, dtype=th.long)
 
+    @override
     def add(self, outputs: th.Tensor, targets: th.Tensor) -> None:
         nb_classes = outputs.size(-1)
         predicted = outputs.argmax(dim=-1).flatten().cpu()
@@ -31,6 +33,7 @@ class ClassificationMetric(AbstractTaskMetric):
             true * nb_classes + predicted, minlength=nb_classes * nb_classes
         ).view(nb_classes, nb_classes)
 
+    @override
     def results(self) -> dict[str, float]:
         diagonal = self.__confusion.diagonal().double()
         true_counts = self.__confusion.sum(dim=1).double()
@@ -56,6 +59,7 @@ class SoftClassificationMetric(AbstractTaskMetric):
         self.__nb_correct = 0
         self.__nb_examples = 0
 
+    @override
     def add(self, outputs: th.Tensor, targets: th.Tensor) -> None:
         log_proba = th_f.log_softmax(outputs, dim=-1)
         kl = (th.special.xlogy(targets, targets) - targets * log_proba).sum(dim=-1)
@@ -64,6 +68,7 @@ class SoftClassificationMetric(AbstractTaskMetric):
         self.__nb_correct += int((outputs.argmax(dim=-1) == targets.argmax(dim=-1)).sum().item())
         self.__nb_examples += kl.numel()
 
+    @override
     def results(self) -> dict[str, float]:
         return {
             "kl_div": self.__kl_sum / self.__nb_examples,
@@ -79,6 +84,7 @@ class RegressionMetric(AbstractTaskMetric):
         self.__sum_target = 0.0
         self.__sum_squared_target = 0.0
 
+    @override
     def add(self, outputs: th.Tensor, targets: th.Tensor) -> None:
         error = outputs.double() - targets.double()
         targets_double = targets.double()
@@ -89,6 +95,7 @@ class RegressionMetric(AbstractTaskMetric):
         self.__sum_target += targets_double.sum().item()
         self.__sum_squared_target += targets_double.square().sum().item()
 
+    @override
     def results(self) -> dict[str, float]:
         total_sum_squares = self.__sum_squared_target - self.__sum_target**2 / self.__nb_elements
 

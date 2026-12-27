@@ -13,7 +13,8 @@ uv run python --version
 ```
 
 - `uv sync` installs the project and the `dev` group (mypy, pylint, pytest, pre-commit) from
-  `uv.lock`; never `pip install` into `.venv`, never edit `uv.lock` by hand.
+  `uv.lock`; the `notebooks` group (jupyter, torchaudio: used by `notebooks/` only, not by `src/`)
+  is added by `uv sync --group notebooks`; never `pip install` into `.venv`, never edit `uv.lock` by hand.
 - Call everything through `uv run …`; never `source` the activate script (non-interactive shell).
 - Interpreter: `.python-version` (3.14). `uv` recreates `.venv` when it was built by another
   interpreter: expected, not an error.

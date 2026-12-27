@@ -3,7 +3,11 @@ import torch as th
 
 from liquid_networks.networks.abstract_recurent import EncodedSequence
 from liquid_networks.networks.liquid_cell import CellModel, LiquidCell
-from liquid_networks.networks.recurrents.bfrb import BfrbInput, BfrbLiquidRecurrent
+from liquid_networks.networks.recurrents.bfrb import (
+    BfrbFeaturesOnlyLiquidRecurrent,
+    BfrbInput,
+    BfrbLiquidRecurrent,
+)
 from liquid_networks.networks.recurrents.brain_activity import (
     BrainActivityLiquidRecurrent,
     CausalConvBlock,
@@ -180,3 +184,54 @@ def test_conv_block_preserves_elapsed_time(batch_size: int, time_steps: int) -> 
     # output j sits on input 2j
     last_kept = 2 * (out.values.size(1) - 1)
     assert th.allclose(out.delta_t.sum(dim=1), delta_t[:, : last_kept + 1].sum(dim=1))
+
+
+def test_bfrb_output_depends_on_grids() -> None:
+    r = BfrbLiquidRecurrent(8, 2, th.tanh, 0.0)
+    features = th.randn(2, 6, r.nb_features)
+    delta_t = th.ones(2, 6)
+
+    outputs = []
+    for _ in range(2):
+        grids = th.randn(2, 6, r.nb_grids, *r.grid_size)
+        # same initial state for both grids
+        with th.random.fork_rng():
+            th.manual_seed(0)
+            outputs.append(r(BfrbInput(grids, features), delta_t))
+
+    assert (outputs[0] - outputs[1]).abs().max() > 1e-4
+
+
+@pytest.mark.parametrize("nb_pad", [1, 100])
+def test_bfrb_features_ignores_padding(nb_pad: int) -> None:
+    r = BfrbFeaturesOnlyLiquidRecurrent(8, 2, th.tanh, 0.0)
+    features = th.randn(2, 6, r.nb_features)
+    delta_t = th.ones(2, 6)
+
+    outputs = []
+    for pad in (0, nb_pad):
+        padded = th.cat([th.zeros(2, pad, r.nb_features), features], dim=1)
+        padded_delta_t = th.cat([th.zeros(2, pad), delta_t], dim=1)
+        with th.random.fork_rng():
+            th.manual_seed(0)
+            outputs.append(r(padded, padded_delta_t))
+
+    assert th.allclose(outputs[0], outputs[1], atol=1e-5)
+    outputs[1].sum().backward()
+    assert all(p.grad is not None and p.grad.isfinite().all() for p in r.parameters())
+
+
+@pytest.mark.parametrize("time_steps", [15, 16])
+def test_conv_block_is_causal(time_steps: int) -> None:
+    block = CausalConvBlock(3, 5, th.tanh)
+    delta_t = th.ones(2, time_steps)
+    values = th.randn(2, time_steps, 3)
+    changed = values.clone()
+    changed[:, 8:] += 5.0
+
+    before = block(EncodedSequence(values, delta_t)).values
+    after = block(EncodedSequence(changed, delta_t)).values
+
+    # output j sits on input 2j
+    assert th.allclose(before[:, :4], after[:, :4])
+    assert not th.allclose(before[:, 4:], after[:, 4:])

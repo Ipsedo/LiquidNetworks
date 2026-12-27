@@ -19,7 +19,7 @@ def _parse_key_value_parameters(arg: str) -> tuple[str, str]:
         return key, value
 
     raise argparse.ArgumentTypeError(
-        f"invalid option: {arg}. Expected key-value pair, " "example: key_1=value_1"
+        f"invalid option: {arg}. Expected key-value pair, example: key_1=value_1"
     )
 
 
@@ -113,6 +113,7 @@ def main() -> None:
 
     elif args.mode == "predict":
         eval_options = EvalOptions(
+            seed=args.seed,
             model_path=args.model_path,
             output_folder=args.output_folder,
             run_name=args.run_name,

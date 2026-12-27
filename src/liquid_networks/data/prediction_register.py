@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Callable
+from collections.abc import Callable
+from typing import override
 
 from torch import Tensor
 
@@ -31,8 +32,10 @@ class NoPredictionRegister(AbstractPredictionRegister):
     def __init__(self) -> None:
         super().__init__(str)
 
+    @override
     def _register_impl(self, data_id: str, prediction: Tensor) -> None:
         pass
 
+    @override
     def to_file(self, output_folder: str) -> None:
         pass

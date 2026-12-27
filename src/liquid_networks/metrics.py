@@ -1,3 +1,4 @@
+from collections import deque
 from statistics import mean
 
 import torch as th
@@ -5,8 +6,7 @@ import torch as th
 
 class Metric:
     def __init__(self, window_size: int) -> None:
-        self.__window_size = window_size
-        self.__result: list[float] = [0.0]
+        self.__result: deque[float] = deque([0.0], maxlen=window_size)
 
     def add_result(self, res: th.Tensor | float) -> None:
         if isinstance(res, th.Tensor):
@@ -16,9 +16,6 @@ class Metric:
             res_float = res
 
         self.__result.append(res_float)
-
-        while len(self.__result) > self.__window_size:
-            self.__result.pop(0)
 
     def get_smoothed_metric(self) -> float:
         return mean(self.__result)

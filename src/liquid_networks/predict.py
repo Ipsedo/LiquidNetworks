@@ -1,7 +1,7 @@
+import random
+from collections.abc import Callable
 from dataclasses import dataclass
-from os import makedirs
-from os.path import exists, isdir
-from typing import Callable
+from pathlib import Path
 
 import mlflow
 import torch as th
@@ -72,10 +72,10 @@ def model_predict_on_dataset[T](
 
 
 def predict_main(model_options: ModelOptions, eval_options: EvalOptions) -> None:
-    if not exists(eval_options.output_folder):
-        makedirs(eval_options.output_folder)
-    elif not isdir(eval_options.output_folder):
-        raise NotADirectoryError(eval_options.output_folder)
+    th.manual_seed(eval_options.seed)
+    random.seed(eval_options.seed)
+
+    Path(eval_options.output_folder).mkdir(parents=True, exist_ok=True)
 
     device = model_options.get_device()
 

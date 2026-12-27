@@ -1,5 +1,3 @@
-from os import makedirs
-from os.path import exists, isdir, join
 from pathlib import Path
 
 import torch as th
@@ -17,34 +15,36 @@ class ModelSaver:
     ) -> None:
         self.__prefix = prefix_name
 
-        self.__output_folder = output_folder
+        self.__output_folder = Path(output_folder)
 
         self.__module = module
         self.__optim = optim
 
         self.__save_every = save_every
 
-        self.__curr_idx = 0
         self.__global_counter = 0
 
+    def __save(self, step: int) -> None:
+        self.__output_folder.mkdir(parents=True, exist_ok=True)
+
+        th.save(
+            self.__module.state_dict(),
+            self.__output_folder / f"{self.__prefix}_{step}.pt",
+        )
+
+        th.save(
+            self.__optim.state_dict(),
+            self.__output_folder / f"{self.__prefix}_{step}_optim.pt",
+        )
+
     def tick_save(self) -> None:
-        if self.__curr_idx % self.__save_every == 0:
-            if not exists(self.__output_folder):
-                makedirs(self.__output_folder)
-            elif not isdir(self.__output_folder):
-                raise NotADirectoryError(
-                    f"Output folder '{self.__output_folder}' is not a directory."
-                )
+        if self.__global_counter % self.__save_every == 0:
+            self.__save(self.__global_counter)
 
-            th.save(
-                self.__module.state_dict(),
-                join(self.__output_folder, f"{self.__prefix}_{self.__global_counter}.pt"),
-            )
-
-            th.save(
-                self.__optim.state_dict(),
-                join(self.__output_folder, f"{self.__prefix}_{self.__global_counter}_optim.pt"),
-            )
-
-        self.__curr_idx = (self.__curr_idx + 1) % self.__save_every
         self.__global_counter += 1
+
+    def save_last(self) -> None:
+        last_step = self.__global_counter - 1
+
+        if last_step >= 0 and last_step % self.__save_every != 0:
+            self.__save(last_step)

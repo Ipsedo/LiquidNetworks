@@ -125,7 +125,7 @@ uv run liquidnetworks --task-type last_classification --activation-function sigm
     -mp input_size=12 -mp output_size=6 \
     predict motion_sense_eval ./out/motion_sense_eval \
     --model-path ./out/motion_sense_ltc32/ltc_1024.pt \
-    --dataset motion_sense --dataset-path /data/motion_sense -dp load_train=false
+    --dataset motion_sense --dataset-path /data/motion_sense
 ```
 
 Full CLI help:
@@ -143,7 +143,8 @@ uv run liquidnetworks --help
 | `brain_activity` | soft-label EEG classification | [Kaggle HMS — Harmful Brain Activity Classification](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification) |
 | `bfrb`, `bfrb_features` | gesture classification | [Kaggle CMI — Detect Behavior with Sensor Data](https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data) |
 
-The notebooks in [`notebooks/`](https://github.com/Ipsedo/LiquidNetworks/tree/master/notebooks) prepare the brain activity and BFRB folders. Expected
+The notebooks in [`notebooks/`](https://github.com/Ipsedo/LiquidNetworks/tree/master/notebooks) prepare the brain activity and BFRB folders
+(`uv sync --group notebooks`). Expected
 layouts and per-dataset parameters are listed in [`docs/USAGE.md`](https://github.com/Ipsedo/LiquidNetworks/blob/master/docs/USAGE.md).
 
 ## Documentation

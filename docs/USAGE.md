@@ -89,7 +89,7 @@ The model options must be those of the training run.
 
 | option | default | description |
 |---|---|---|
-| `--seed` | `314159` | torch and python seed (training) |
+| `--seed` | `314159` | torch and python seed (`train` and `predict`) |
 | `--neuron-number` | `32` | LTC state size $N$ |
 | `--unfolding-steps` | `6` | solver sub-steps $L$ per input sample |
 | `--task-type` | required | `regression`, `positive_regression`, `classification`, `multi_labels`, `last_classification`, `brain_activity`, `bfrb`, `bfrb_features` |
@@ -111,7 +111,7 @@ The model options must be those of the training run.
 | `-dp`, `--dataset-parameters` | `[]` | repeated `key=value`, keys per dataset below; applied to the train and the valid set |
 | `--train-dataset-path` | required | training data |
 | `--valid-dataset-path` | none | validation data; enables `valid_loss` |
-| `--save-every` | `1024` | checkpoint period, in steps |
+| `--save-every` | `1024` | checkpoint period, in steps; the last step is always saved |
 | `--eval-every` | `1024` | validation period, in steps |
 | `--dataloader-workers` | `4` | DataLoader workers |
 
@@ -140,8 +140,8 @@ The model options must be those of the training run.
 
 | `--dataset` | task | keys (default) | path |
 |---|---|---|---|
-| `household_power` | `positive_regression` | `sequence_length` (256) | the UCI CSV file (`;`-separated) |
-| `motion_sense` | `last_classification` | `load_train` (True: trials 1–9, else the others), `sequence_length` (32) | folder containing `A_DeviceMotion_data/A_DeviceMotion_data/` |
+| `household_power` | `positive_regression` | `sequence_length` (256) | the UCI CSV file (`;`-separated); inputs standardized with constants of the full file, target in kW |
+| `motion_sense` | `last_classification` | `sequence_length` (32) | folder containing `A_DeviceMotion_data/A_DeviceMotion_data/`; training set: trials 1–9, validation set and `predict`: trials 10–16, same path for both |
 | `brain_activity` | `brain_activity` | `normalize` (False) | folder of `<id>_eeg.pt`, `<id>_classes.pt` |
 | `bfrb` | `bfrb` | `normalize_grid` (True), `normalize_features` (True) | folder of `<id>_features.pth`, `<id>_grids.pth`, `<id>_target.pth` |
 | `bfrb_features` | `bfrb_features` | `normalize_features` (True) | folder of `<id>_features.pth`, `<id>_target.pth`, `class_to_idx.json` |
@@ -152,7 +152,11 @@ gives $k$); the other datasets have no timestamps and use $1$.
 
 Boolean keys accept `true` or `false` (case-insensitive); any other value, empty included, is an error.
 
-Notebooks in `notebooks/` prepare the brain activity and BFRB folders.
+Notebooks in `notebooks/` prepare the brain activity and BFRB folders; their dependencies:
+
+```shell
+uv sync --group notebooks
+```
 
 ## Logged metrics
 

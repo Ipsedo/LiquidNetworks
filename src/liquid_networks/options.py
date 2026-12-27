@@ -57,19 +57,20 @@ class TrainOptions(BaseModel):
     workers: int
 
     def get_train_dataset(self) -> AbstractDataset:
-        return get_dataset_constructor(self.dataset_name)(self.dataset_parameters).get_dataset(
-            self.train_dataset_path
-        )
+        return get_dataset_constructor(self.dataset_name)(
+            self.dataset_parameters
+        ).get_train_dataset(self.train_dataset_path)
 
     def get_valid_dataset(self) -> AbstractDataset | None:
         if self.valid_dataset_path is None:
             return None
-        return get_dataset_constructor(self.dataset_name)(self.dataset_parameters).get_dataset(
-            self.valid_dataset_path
-        )
+        return get_dataset_constructor(self.dataset_name)(
+            self.dataset_parameters
+        ).get_held_out_dataset(self.valid_dataset_path)
 
 
 class EvalOptions(BaseModel):
+    seed: int
     model_path: str
     output_folder: str
     run_name: str
@@ -80,6 +81,6 @@ class EvalOptions(BaseModel):
     workers: int
 
     def get_dataset(self) -> AbstractDataset:
-        return get_dataset_constructor(self.dataset_name)(self.dataset_parameters).get_dataset(
-            self.dataset_path
-        )
+        return get_dataset_constructor(self.dataset_name)(
+            self.dataset_parameters
+        ).get_held_out_dataset(self.dataset_path)

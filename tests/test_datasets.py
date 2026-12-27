@@ -3,11 +3,13 @@ from pathlib import Path
 
 import pytest
 import torch as th
+from torch.utils.data import DataLoader
 
 from liquid_networks import networks
 from liquid_networks.data import AbstractDataset, Sample
-from liquid_networks.data.datasets.bfrb import BfrbFeaturesOnlyDataset
+from liquid_networks.data.datasets.bfrb import BfrbDataset, BfrbFeaturesOnlyDataset
 from liquid_networks.data.datasets.household_power import HouseholdPowerDataset
+from liquid_networks.data.datasets.motion_sense import MotionSenseDatasetFactory
 from liquid_networks.data.prediction_register import (
     AbstractPredictionRegister,
     NoPredictionRegister,
@@ -110,3 +112,65 @@ def test_household_power_items_have_full_length(
         assert sample.input.size() == (sequence_length, 6)
         assert sample.delta_t.size() == (sequence_length,)
         assert sample.target.size() == (sequence_length, 1)
+
+
+def test_household_power_standardizes_inputs_only(tmp_path: Path) -> None:
+    header = (
+        "Date;Time;Global_active_power;Global_reactive_power;Voltage;Global_intensity;"
+        "Sub_metering_1;Sub_metering_2;Sub_metering_3"
+    )
+    means = "0.123714;240.839858;4.627759;1.121923;1.298520;6.458447"
+    one_std_above = "0.236436;244.079844;9.072154;7.274953;7.120545;14.895599"
+    rows = [
+        f"16/12/2006;00:00:00;1.5;{means}",
+        f"16/12/2006;00:01:00;2.5;{one_std_above}",
+        f"16/12/2006;00:02:00;3.5;{means}",
+    ]
+    (tmp_path / "power.txt").write_text("\n".join([header, *rows]), encoding="utf-8")
+
+    sample = HouseholdPowerDataset(str(tmp_path / "power.txt"), 2)[0]
+
+    assert th.allclose(sample.input, th.tensor([[0.0], [1.0]]).expand(2, 6), atol=1e-5)
+    assert th.equal(sample.target, th.tensor([[2.5], [3.5]]))
+
+
+def _write_bfrb_folder(path: Path, lengths: list[int]) -> None:
+    for idx, length in enumerate(lengths):
+        th.save(th.randn(length, 12), path / f"s{idx}_features.pth")
+        th.save(th.zeros(length, 5, 8, 8, dtype=th.uint8), path / f"s{idx}_grids.pth")
+        th.save(th.tensor([0]), path / f"s{idx}_target.pth")
+    (path / "class_to_idx.json").write_text(json.dumps({"a": 0}), encoding="utf-8")
+
+
+@pytest.mark.parametrize("with_grids", [True, False])
+def test_bfrb_collate_runs_in_workers(tmp_path: Path, with_grids: bool) -> None:
+    _write_bfrb_folder(tmp_path, [3, 5, 2, 4])
+    dataset: AbstractDataset = (
+        BfrbDataset(str(tmp_path), True, True)
+        if with_grids
+        else BfrbFeaturesOnlyDataset(str(tmp_path), True)
+    )
+
+    loader = DataLoader(dataset, batch_size=2, num_workers=2, collate_fn=dataset.collate_fn)
+
+    assert sum(batch.target.size(0) for batch in loader) == 4
+
+
+def test_motion_sense_train_and_held_out_trials_are_disjoint(tmp_path: Path) -> None:
+    columns = [
+        *(f"attitude.{a}" for a in ("roll", "pitch", "yaw")),
+        *(f"{s}.{a}" for s in ("gravity", "rotationRate", "userAcceleration") for a in "xyz"),
+    ]
+    for trial in (1, 9, 11, 16):
+        folder = tmp_path / "A_DeviceMotion_data" / "A_DeviceMotion_data" / f"wlk_{trial}"
+        folder.mkdir(parents=True)
+        lines = [",".join(["", *columns])] + [f"{i}," + ",".join([str(trial)] * 12) for i in (0, 1)]
+        (folder / "sub_1.csv").write_text("\n".join(lines), encoding="utf-8")
+
+    factory = MotionSenseDatasetFactory({"sequence_length": "2"})
+    train = factory.get_train_dataset(str(tmp_path))
+    held_out = factory.get_held_out_dataset(str(tmp_path))
+
+    # every input value is its trial number
+    assert {int(train[i].input[0, 0]) for i in range(len(train))} == {1, 9}
+    assert {int(held_out[i].input[0, 0]) for i in range(len(held_out))} == {11, 16}

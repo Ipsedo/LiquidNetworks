@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Final, Type
+from typing import Final
 
 from .abstract_dataset import AbstractDataset, AbstractDatasetFactory
 from .datasets import (
@@ -20,7 +20,7 @@ class DatasetNames(StrEnum):
     BFRB_FEATURES = "bfrb_features"
 
 
-_DATASET_DICT: Final[dict[DatasetNames, Type[AbstractDatasetFactory]]] = {
+_DATASET_DICT: Final[dict[DatasetNames, type[AbstractDatasetFactory]]] = {
     DatasetNames.HOUSEHOLD_POWER: HouseholdPowerDatasetFactory,
     DatasetNames.MOTION_SENSE: MotionSenseDatasetFactory,
     DatasetNames.BRAIN_ACTIVITY: HarmfulBrainActivityDatasetFactory,
@@ -29,5 +29,5 @@ _DATASET_DICT: Final[dict[DatasetNames, Type[AbstractDatasetFactory]]] = {
 }
 
 
-def get_dataset_constructor(dataset_name: DatasetNames) -> Type[AbstractDatasetFactory]:
+def get_dataset_constructor(dataset_name: DatasetNames) -> type[AbstractDatasetFactory]:
     return _DATASET_DICT[dataset_name]

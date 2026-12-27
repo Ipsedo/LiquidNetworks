@@ -29,7 +29,7 @@ flowchart TD
 |---|---|
 | `factory` | `BaseFactory`: reads a `dict[str, str]` configuration (`-mp` / `-dp` options); `parse_bool` |
 | `metrics` | `Metric`: sliding-window mean of a scalar |
-| `saver` | `ModelSaver`: writes `ltc_N.pt` / `ltc_N_optim.pt` every `save_every` steps |
+| `saver` | `ModelSaver`: writes `ltc_N.pt` / `ltc_N_optim.pt` every `save_every` steps and at the last step |
 | `networks/liquid_cell` | `CellModel` ($f$), `LiquidCell` (fused solver, $\tau$, $A$) |
 | `networks/abstract_recurent` | `AbstractLiquidRecurrent[T]`, `AbstractLiquidRecurrentFactory[T]` |
 | `networks/recurrents` | task heads: `simple`, `variants`, `brain_activity`, `bfrb` |
@@ -37,7 +37,7 @@ flowchart TD
 | `networks/task_metrics` | `AbstractTaskMetric` accumulators: `ClassificationMetric`, `SoftClassificationMetric`, `RegressionMetric` |
 | `networks/tasks` | `TaskType`, `AbstractTaskFactory` (recurrent, loss, task metric of a task type), registry `get_task_factory` |
 | `networks/__init__` | `ActivationFunction`, registry `get_activation_fn`; re-exports `TaskType`, `AbstractTaskFactory`, `get_task_factory` |
-| `data/abstract_dataset` | `AbstractDataset[T]`, `AbstractDatasetFactory[T]` |
+| `data/abstract_dataset` | `AbstractDataset[T]`, `AbstractDatasetFactory[T]`, `PathSplitDatasetFactory[T]` |
 | `data/datasets` | `household_power`, `motion_sense`, `brain_activity`, `bfrb` |
 | `data/prediction_register` | `AbstractPredictionRegister`, `NoPredictionRegister` |
 | `data/__init__` | `DatasetNames`, registry `get_dataset_constructor` |
@@ -61,7 +61,7 @@ classDiagram
         forward(i: T, delta_t) Tensor
         #_process_input(i: T, delta_t) EncodedSequence
         #_output_processing(out) Tensor
-        #_sequence_processing(outputs) Tensor
+        #_sequence_processing(outputs, delta_t) Tensor
     }
     class EncodedSequence {
         <<frozen dataclass>>
@@ -96,7 +96,9 @@ an encoder that resamples time resamples $\Delta t$ too, `with_trailing_token` a
 with $\Delta t = 1$), draws $x(0)$, applies the cell once per
 time step with that step's $\Delta t$, maps each state through
 `_output_processing`, then reduces the list of outputs with `_sequence_processing` (stack over
-time, last step, or attention pooling).
+time, last step, or attention pooling whose softmax weights are multiplied by $\Delta t$: padded
+steps weigh 0). Encoder normalisations never mix time steps: `LayerNorm` over the channels in
+`CausalConvBlock`, `GroupNorm(1, C)` on each step's grid in `BfrbLiquidRecurrent`.
 
 Each concrete recurrent has a factory (`*LiquidRecurrentFactory`) that reads its `-mp` keys and
 builds it from `neuron_number`, `unfolding_steps` and the activation.
@@ -152,8 +154,14 @@ classDiagram
     }
     class AbstractDatasetFactory~T~ {
         <<abstract>>
+        get_train_dataset(data_path) AbstractDataset~T~
+        get_held_out_dataset(data_path) AbstractDataset~T~
+    }
+    class PathSplitDatasetFactory~T~ {
+        <<abstract>>
         get_dataset(data_path) AbstractDataset~T~
     }
+    class MotionSenseDatasetFactory
     class AbstractDataset~T~ {
         <<abstract>>
         task_type TaskType
@@ -179,6 +187,8 @@ classDiagram
         to_file(output_folder)
     }
     BaseFactory <|-- AbstractDatasetFactory
+    AbstractDatasetFactory <|-- PathSplitDatasetFactory
+    AbstractDatasetFactory <|-- MotionSenseDatasetFactory
     AbstractDatasetFactory ..> AbstractDataset : builds
     AbstractDataset ..> AbstractPredictionRegister : builds
     AbstractDataset ..> Sample : builds
@@ -198,6 +208,12 @@ frozen dataclass of ToF `grids` and `features`, moved by `to(device)`).
 | `brain_activity` | `HarmfulBrainActivityDataset` | `brain_activity` | none |
 | `bfrb` | `BfrbDataset` | `bfrb` | none |
 | `bfrb_features` | `BfrbFeaturesOnlyDataset` | `bfrb_features` | `sample_submission.csv` |
+
+`train` reads `get_train_dataset` for the training set and `get_held_out_dataset` for the validation
+set; `predict` reads `get_held_out_dataset`. `PathSplitDatasetFactory` (every dataset but
+`motion_sense`) builds both from the path alone; `MotionSenseDatasetFactory` splits one folder by
+trial. `HouseholdPowerDataset` standardizes its inputs with constants (mean and standard deviation
+of the full UCI file); its target stays in kW.
 
 The dataset's `task_type` must equal `--task-type` (asserted at start).
 
@@ -226,9 +242,10 @@ sequenceDiagram
             end
         end
     end
+    T->>S: save_last()
 ```
 
-`predict` loads `--model-path` into the model built from the same model options, runs
+`predict` seeds torch and python with `--seed`, loads `--model-path` into the model built from the same model options, runs
 `model_predict_on_dataset` over the dataset, writes the prediction export of the dataset's
 register into `output_folder`, and logs `eval_loss` and `eval_<task metric>` to MLflow under its
 own `run_name`. Each evaluation feeds every batch to a fresh `AbstractTaskMetric` of the task

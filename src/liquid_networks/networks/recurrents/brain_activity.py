@@ -1,4 +1,5 @@
-from typing import Callable
+from collections.abc import Callable
+from typing import override
 
 import torch as th
 from torch import nn
@@ -27,6 +28,7 @@ class CausalConv1d(nn.Conv1d):
         )
 
     # pylint: disable=arguments-renamed
+    @override
     def forward(self, x: th.Tensor) -> th.Tensor:
         return super().forward(th_f.pad(x, ((self.kernel_size[0] - 1) * self.dilation[0], 0)))
 
@@ -40,13 +42,14 @@ class CausalConvBlock(nn.Module):
         self.__layers = nn.Sequential(
             CausalConv1d(in_channels, out_channels, 3, 2),
             ActFnModule(act_fn),
-            nn.GroupNorm(out_channels, out_channels, affine=True),
         )
+        self.__norm = nn.LayerNorm(out_channels)
 
+    @override
     def forward(self, sequence: EncodedSequence) -> EncodedSequence:
         # conv over (batch, channels, time); delta_t paired: time halved (ceil)
         return EncodedSequence(
-            self.__layers(sequence.values.transpose(1, 2)).transpose(1, 2),
+            self.__norm(self.__layers(sequence.values.transpose(1, 2)).transpose(1, 2)),
             th_f.pad(sequence.delta_t, (1, 0)).unfold(-1, 2, 2).sum(-1),
         )
 
@@ -82,15 +85,18 @@ class BrainActivityLiquidRecurrent(LiquidRecurrent):
 
         self.__cls_token = nn.Parameter(th.randn(1, 1, channels[-1][1]))
 
+    @override
     def _process_input(self, i: th.Tensor, delta_t: th.Tensor) -> EncodedSequence:
         encoded: EncodedSequence = self.__conv_blocks(EncodedSequence(i, delta_t))
         return encoded.with_trailing_token(self.__cls_token)
 
-    def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
+    @override
+    def _sequence_processing(self, outputs: list[th.Tensor], delta_t: th.Tensor) -> th.Tensor:
         return outputs[-1]
 
 
 class BrainActivityLiquidRecurrentFactory(AbstractLiquidRecurrentFactory[th.Tensor]):
+    @override
     def get_recurrent(
         self,
         neuron_number: int,

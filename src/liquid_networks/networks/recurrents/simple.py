@@ -1,4 +1,5 @@
-from typing import Callable
+from collections.abc import Callable
+from typing import override
 
 import torch as th
 from torch import nn
@@ -23,14 +24,18 @@ class LiquidRecurrent(AbstractLiquidRecurrent[th.Tensor]):
 
         self.__to_output = nn.Linear(neuron_number, output_size)
 
+    @override
     def _process_input(self, i: th.Tensor, delta_t: th.Tensor) -> EncodedSequence:
         return EncodedSequence(i, delta_t)
 
+    @override
     def _output_processing(self, out: th.Tensor) -> th.Tensor:
         out = self.__to_output(out)
         return out
 
-    def _sequence_processing(self, outputs: list[th.Tensor]) -> th.Tensor:
+    # pylint: disable=unused-argument
+    @override
+    def _sequence_processing(self, outputs: list[th.Tensor], delta_t: th.Tensor) -> th.Tensor:
         return th.stack(outputs, 1)
 
 
@@ -41,6 +46,7 @@ class BaseLiquidRecurrentFactory[LtcConstructor: LiquidRecurrent](
         super().__init__(config)
         self.__ltc_constructor = ltc_constructor
 
+    @override
     def get_recurrent(
         self,
         neuron_number: int,

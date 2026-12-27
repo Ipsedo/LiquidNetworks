@@ -1,7 +1,6 @@
 import random
 from functools import partial
-from os import makedirs
-from os.path import exists, isdir
+from pathlib import Path
 
 import mlflow
 import torch as th
@@ -21,10 +20,7 @@ def train_main(model_options: ModelOptions, train_options: TrainOptions) -> None
     th.manual_seed(train_options.seed)
     random.seed(train_options.seed)
 
-    if not exists(train_options.output_folder):
-        makedirs(train_options.output_folder)
-    elif not isdir(train_options.output_folder):
-        raise NotADirectoryError(train_options.output_folder)
+    Path(train_options.output_folder).mkdir(parents=True, exist_ok=True)
 
     device = model_options.get_device()
 
@@ -138,3 +134,5 @@ def train_main(model_options: ModelOptions, train_options: TrainOptions) -> None
                     )
 
                 tqdm_bar.update(1)
+
+        model_saver.save_last()

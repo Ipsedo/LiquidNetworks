@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from enum import StrEnum
-from typing import Callable, Final
+from typing import Final, override
 
 import torch as th
 
@@ -73,6 +74,7 @@ class ComposedTaskFactory(AbstractTaskFactory):
         self.__loss_fn = loss_fn
         self.__task_metric = task_metric
 
+    @override
     def get_recurrent(
         self,
         neuron_number: int,
@@ -81,9 +83,11 @@ class ComposedTaskFactory(AbstractTaskFactory):
     ) -> AbstractLiquidRecurrent:
         return self.__recurrent_factory.get_recurrent(neuron_number, unfolding_steps, act_fn)
 
+    @override
     def get_loss_function(self) -> LossFunctionType:
         return self.__loss_fn
 
+    @override
     def get_task_metric(self) -> AbstractTaskMetric:
         return self.__task_metric()
 
