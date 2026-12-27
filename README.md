@@ -125,7 +125,7 @@ uv run liquidnetworks --task-type last_classification --activation-function sigm
     -mp input_size=12 -mp output_size=6 \
     predict motion_sense_eval ./out/motion_sense_eval \
     --model-path ./out/motion_sense_ltc32/ltc_1024.pt \
-    --dataset motion_sense --dataset-path /data/motion_sense -dp load_train=
+    --dataset motion_sense --dataset-path /data/motion_sense -dp load_train=false
 ```
 
 Full CLI help:

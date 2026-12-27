@@ -6,6 +6,7 @@ import torch as th
 from tqdm import tqdm
 
 from liquid_networks import networks
+from liquid_networks.factory import parse_bool
 
 from ..abstract_dataset import AbstractDataset, AbstractDatasetFactory
 from ..prediction_register import AbstractPredictionRegister, NoPredictionRegister
@@ -61,4 +62,6 @@ class HarmfulBrainActivityDataset(AbstractDataset[th.Tensor]):
 
 class HarmfulBrainActivityDatasetFactory(AbstractDatasetFactory[th.Tensor]):
     def get_dataset(self, data_path: str) -> AbstractDataset[th.Tensor]:
-        return HarmfulBrainActivityDataset(data_path, self._get_config("normalize", bool, False))
+        return HarmfulBrainActivityDataset(
+            data_path, self._get_config("normalize", parse_bool, False)
+        )

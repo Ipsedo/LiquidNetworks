@@ -150,7 +150,7 @@ $\Delta t$ (time elapsed between two input samples, in nominal sampling periods)
 data: `household_power` computes it from `Date`/`Time` (1-minute period, a gap of $k$ minutes
 gives $k$); the other datasets have no timestamps and use $1$.
 
-Boolean keys are parsed with `bool(str)`: any non-empty value, `false` included, gives `True`.
+Boolean keys accept `true` or `false` (case-insensitive); any other value, empty included, is an error.
 
 Notebooks in `notebooks/` prepare the brain activity and BFRB folders.
 

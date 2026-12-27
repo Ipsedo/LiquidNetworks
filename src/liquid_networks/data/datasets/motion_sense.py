@@ -6,6 +6,7 @@ import pandas as pd
 import torch as th
 
 from liquid_networks import networks
+from liquid_networks.factory import parse_bool
 
 from ..abstract_dataset import AbstractDataset, AbstractDatasetFactory
 from ..prediction_register import AbstractPredictionRegister, NoPredictionRegister
@@ -109,6 +110,6 @@ class MotionSenseDatasetFactory(AbstractDatasetFactory[th.Tensor]):
     def get_dataset(self, data_path: str) -> AbstractDataset[th.Tensor]:
         return MotionSenseDataset(
             data_path,
-            self._get_config("load_train", bool, True),
+            self._get_config("load_train", parse_bool, True),
             self._get_config("sequence_length", int, 32),
         )

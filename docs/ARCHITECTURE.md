@@ -27,7 +27,7 @@ flowchart TD
 
 | module | content |
 |---|---|
-| `factory` | `BaseFactory`: reads a `dict[str, str]` configuration (`-mp` / `-dp` options) |
+| `factory` | `BaseFactory`: reads a `dict[str, str]` configuration (`-mp` / `-dp` options); `parse_bool` |
 | `metrics` | `Metric`: sliding-window mean of a scalar |
 | `saver` | `ModelSaver`: writes `ltc_N.pt` / `ltc_N_optim.pt` every `save_every` steps |
 | `networks/liquid_cell` | `CellModel` ($f$), `LiquidCell` (fused solver, $\tau$, $A$) |

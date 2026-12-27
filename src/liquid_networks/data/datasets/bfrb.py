@@ -10,6 +10,7 @@ from torch import Tensor
 from torch.nn import functional as th_f
 
 from liquid_networks import networks
+from liquid_networks.factory import parse_bool
 
 from ..abstract_dataset import AbstractDataset, AbstractDatasetFactory
 from ..prediction_register import AbstractPredictionRegister, NoPredictionRegister
@@ -114,8 +115,8 @@ class BfrbDatasetFactory(AbstractDatasetFactory[networks.BfrbInput]):
     def get_dataset(self, data_path: str) -> AbstractDataset[networks.BfrbInput]:
         return BfrbDataset(
             data_path,
-            self._get_config("normalize_grid", bool, True),
-            self._get_config("normalize_features", bool, True),
+            self._get_config("normalize_grid", parse_bool, True),
+            self._get_config("normalize_features", parse_bool, True),
         )
 
 
@@ -216,5 +217,5 @@ class BfrbFeaturesOnlyDatasetFactory(AbstractDatasetFactory[th.Tensor]):
     def get_dataset(self, data_path: str) -> AbstractDataset[th.Tensor]:
         return BfrbFeaturesOnlyDataset(
             data_path,
-            self._get_config("normalize_features", bool, True),
+            self._get_config("normalize_features", parse_bool, True),
         )
